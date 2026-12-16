@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Feelings Against Causes</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>Cards Allow Hilarity</title>
+    <link rel="stylesheet" href="tailwind.css">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body id="bodyRoot" data-theme="slate" class="font-sans flex flex-col justify-between overflow-x-hidden">
@@ -17,7 +17,7 @@
         <div class="min-w-0 pr-2">
             <h1 class="text-sm sm:text-base font-black tracking-tight theme-text flex items-center gap-1.5 truncate">
                 <span class="w-2 h-2 rounded-full animate-pulse shrink-0" style="background-color: var(--accent);"></span>
-                <span class="truncate">Feelings Against Causes</span>
+                <span class="truncate">Cards Allow Hilarity</span>
             </h1>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
@@ -102,10 +102,10 @@
                     <div class="flex justify-between items-center text-xs sm:text-sm">
                         <div>
                             <p class="font-bold theme-text">Level Limit</p>
-                            <p id="levelLimitDesc" class="text-[10px] theme-muted">Up to B2 level (112 words)</p>
+                            <p id="levelLimitDesc" class="text-[10px] theme-muted">Up to C1 level</p>
                         </div>
                         <button id="levelToggleBtn" onclick="toggleLevelLimit()" class="px-3.5 py-1.5 rounded-lg font-black text-xs uppercase tracking-wider border transition theme-btn-primary">
-                            B2
+                            C1
                         </button>
                     </div>
 
@@ -225,26 +225,21 @@
 
             <!-- PLAYER VIEW -->
             <div id="playerView" class="hidden mt-auto pt-2 flex flex-col justify-end space-y-1.5">
-                <div id="suffixActionPanel">
+                <button id="undoCardBtn" onclick="undoFirstCard()" class="hidden w-full text-center theme-accent-text text-xs font-bold py-1">↶ Change first card</button>
+                <div id="cardActionPanel">
                     <div id="noCardSelectedPrompt" class="text-center py-2.5 px-3 rounded-xl border border-dashed theme-panel">
-                        <p class="text-xs font-bold theme-muted">Tap a card in your fan below</p>
+                        <p id="handPrompt" class="text-xs font-bold theme-muted">Tap a card in your fan below</p>
                     </div>
 
                     <div id="cardSelectedControls" class="hidden theme-panel border p-2.5 rounded-2xl shadow-lg space-y-2">
                         <div class="flex justify-between items-center px-0.5">
-                            <span class="text-xs font-bold theme-muted">Base: <strong id="selectedWordLabel" class="theme-text text-sm font-black"></strong></span>
+                            <span class="text-xs font-bold theme-muted">Card: <strong id="selectedWordLabel" class="theme-text text-sm font-black"></strong></span>
                             <button id="swapBtn" onclick="exchangeSelectedCard()" class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg theme-inset theme-accent-text border transition card-press">
                                 ↻ Swap Card
                             </button>
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button onclick="submitWithEnding('ed')" class="h-11 theme-btn-primary font-black text-base tracking-wider rounded-xl shadow-md card-press transition">
-                                + -ED
-                            </button>
-                            <button onclick="submitWithEnding('ing')" class="h-11 bg-emerald-600 active:bg-emerald-700 text-white font-black text-base tracking-wider rounded-xl shadow-md card-press transition">
-                                + -ING
-                            </button>
-                        </div>
+                        <input id="customAnswer" aria-label="Write your own answer" type="text" maxlength="80" autocomplete="off" placeholder="Write your own phrase" class="hidden w-full h-11 px-3 theme-inset border theme-text rounded-xl text-base">
+                        <button id="submitCardBtn" onclick="playSelectedCard()" class="w-full h-11 theme-btn-primary font-black text-base rounded-xl shadow-md card-press transition">Submit Card</button>
                     </div>
                 </div>
 
@@ -266,7 +261,7 @@
             <div id="crowdVoteView" class="hidden my-auto py-2 space-y-2.5">
                 <div class="theme-panel border p-3 rounded-xl text-center space-y-0.5 shadow-sm">
                     <p class="text-xs font-extrabold theme-accent-text uppercase tracking-wider">Crowd Vote (+3 pts / +1 tie)</p>
-                    <p id="crowdVotePrompt" class="text-[11px] theme-muted">Vote for your favourite valid answer!</p>
+                    <p id="crowdVotePrompt" class="text-[11px] theme-muted">Vote for your favourite answer!</p>
                 </div>
                 <div id="crowdVoteList" class="space-y-2"></div>
                 <button id="rescueAbsentJudgeVoteBtn" onclick="resolveWithoutJudge()" class="hidden w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-black uppercase card-press shadow">
@@ -310,7 +305,7 @@
                     <p id="crowdResultSummary" class="text-xs font-bold theme-text"></p>
                 </div>
 
-                <p class="text-[11px] theme-muted italic">Explain why the winning endings fit the scenario.</p>
+                <p id="reviewTip" class="text-[11px] theme-muted italic">Which wording would you use in your own review?</p>
 
                 <button id="nextTurnBtn" onclick="nextTurn()" class="hidden w-full h-12 theme-btn-primary font-black rounded-xl shadow-lg transition card-press text-sm">
                     Pass Judge Role ➔
@@ -341,9 +336,13 @@
     </main>
 
     <footer class="w-full text-center safe-bottom text-[10px] font-semibold theme-muted opacity-70 shrink-0 relative z-10">
-        -Ed (Feelings) vs -Ing (Causes)
+        C1 Advanced • Review writing
     </footer>
 
-    <script type="module" src="app.js"></script>
+    <script src="cards.js"></script>
+    <script src="effects.js"></script>
+    <script src="room-store.js"></script>
+    <script src="rooms.js"></script>
+    <script src="app.js"></script>
 </body>
 </html>

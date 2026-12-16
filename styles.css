@@ -156,3 +156,9 @@ body::before {
 @media (min-width: 380px) {
     .fan-card-slot { width: 246px; }
 }
+
+/* Keep typed phrases within the original card and results panels. */
+#screen-game { overflow-wrap: anywhere; flex-shrink: 0; }
+main:has(#screen-game:not(.hidden)) { justify-content: flex-start; }
+#handFanStage:not(.hidden) { margin-bottom: 1.75rem; }
+#winningWordText { max-width: 100%; }

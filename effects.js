@@ -4,16 +4,16 @@
 let audioCtx = null;
 let soundEnabled = true;
 
-export function initSoundPreference() {
+function initSoundPreference() {
     try {
-        if (localStorage.getItem('fac_sound') === 'off') soundEnabled = false;
+        if (localStorage.getItem('cah_review_v1_sound') === 'off') soundEnabled = false;
     } catch(e){}
     return soundEnabled;
 }
 
-export function toggleSoundPreference() {
+function toggleSoundPreference() {
     soundEnabled = !soundEnabled;
-    try { localStorage.setItem('fac_sound', soundEnabled ? 'on' : 'off'); } catch(e){}
+    try { localStorage.setItem('cah_review_v1_sound', soundEnabled ? 'on' : 'off'); } catch(e){}
     if (soundEnabled) playSfxSelect();
     return soundEnabled;
 }
@@ -33,7 +33,7 @@ document.addEventListener('pointerdown', () => {
     if (soundEnabled) getAudioCtx();
 }, { passive: true });
 
-export function playSfxSelect() {
+function playSfxSelect() {
     try {
         const ctx = getAudioCtx();
         if (!ctx) return;
@@ -51,7 +51,7 @@ export function playSfxSelect() {
     } catch(e){}
 }
 
-export function playSfxDraw(count = 1) {
+function playSfxDraw(count = 1) {
     try {
         const ctx = getAudioCtx();
         if (!ctx) return;
@@ -84,7 +84,7 @@ export function playSfxDraw(count = 1) {
     } catch(e){}
 }
 
-export function playSfxPick() {
+function playSfxPick() {
     try {
         const ctx = getAudioCtx();
         if (!ctx) return;
@@ -103,7 +103,7 @@ export function playSfxPick() {
     } catch(e){}
 }
 
-export function playSfxWinSplash() {
+function playSfxWinSplash() {
     try {
         const ctx = getAudioCtx();
         if (!ctx) return;
@@ -137,14 +137,14 @@ let lastSplashIndex = -1;
 let lastEffectType = null;
 let animFrameId = null;
 
-export function pickRandomWinnerSplash() {
+function pickRandomWinnerSplash() {
     const choices = winnerSplashes.map((_, i) => i).filter(i => i !== lastSplashIndex);
     const idx = choices[Math.floor(Math.random() * choices.length)];
     lastSplashIndex = idx;
     return winnerSplashes[idx];
 }
 
-export function triggerSingleCelebrationEffect() {
+function triggerSingleCelebrationEffect() {
     const effectPool = ['confetti', 'balloons', 'fireworks'].filter(e => e !== lastEffectType);
     const chosenEffect = effectPool[Math.floor(Math.random() * effectPool.length)];
     lastEffectType = chosenEffect;
