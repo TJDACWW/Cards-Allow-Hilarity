@@ -8,7 +8,7 @@ const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8'
 const { roomRequest, ROOM_LIFETIME } = store;
 
 // Load the same classic scripts used by file:// and the classroom server.
-function game(room = {}) {
+function game(room = {}, name = 'Jo') {
     const window = { addEventListener() {} };
     const custom = { addEventListener() {}, value: '', focus() {} };
     const document = { readyState: 'loading', getElementById: () => custom };
@@ -18,12 +18,12 @@ function game(room = {}) {
     };
     return runInNewContext(read('cards.js') + '\n' + read('app.js') + `
         latestRoomData = fixture;
-        myName = "Jo";
+        myName = playerName;
         roomCode = "ABCD";
         isHost = fixture.host === myName;
         ({
             window, input: document.getElementById('customAnswer'), blackCardDecks, getAllBlackCards, gapCount, drawBlackCard,
-            getWhitePoolForLevel, drawUniqueCardsFromRoom, WRITE_IN,
+            getWhitePoolForLevel, drawUniqueCardsFromRoom, WRITE_IN, whiteCards, reading, TONES, LEVEL_ORDER, achievements,
             getEligibleCrowdVoters, finaliseTurnResultsInData,
             swap(base) {
                 selectedBaseCard = base;
@@ -35,7 +35,7 @@ function game(room = {}) {
                 window.playSelectedCard();
             }
         });
-    `, { window, document, Rooms, fixture: room, playSfxSelect() {}, alert: assert.fail });
+    `, { window, document, Rooms, playerName: name, fixture: room, playSfxSelect() {}, alert: assert.fail });
 }
 
 function lobby(size = 5) {
@@ -66,19 +66,26 @@ test('all twelve decks have sixty distinct prompts, balanced gap counts and a cu
     }
 });
 
-const poolSizes = { B1: 216, B2: 756, C1: 2016 };
+const poolSizes = { B2: 160, C1: 320 };
 
-test('printed cards are distinct, short enough for the fan and cumulative by level', () => {
+test('both readings are distinct, editable and cumulative by level', () => {
     const api = game();
     const words = api.getWhitePoolForLevel();
     const normalise = word => word.toLowerCase().replace(/[ -]/g, '');
     assert.equal(new Set(words.map(normalise)).size, words.length);
-    for (const word of words) {
-        assert.ok(word.length <= 21 && word.trim() === word && word !== api.WRITE_IN, word);
+    assert.equal(words.length, poolSizes.C1);
+    assert.deepEqual([...api.LEVEL_ORDER], Object.keys(poolSizes));
+    const forms = [...api.whiteCards.values()].flatMap(card => [card.idea, card.view]);
+    assert.equal(new Set(forms).size, 640);
+    for (const word of forms) {
+        assert.ok(word.length <= 80 && word.trim() === word && word !== api.WRITE_IN, word);
         assert.doesNotMatch(word, /_{2}|\s{2}/);
     }
     for (const [level, size] of Object.entries(poolSizes)) {
         assert.deepEqual(api.getWhitePoolForLevel(level), words.slice(0, size));
+        for (const tone of api.TONES) {
+            assert.equal(words.slice(0, size).filter(word => api.whiteCards.get(word).tone === tone).length, size / 4);
+        }
     }
 });
 
@@ -122,9 +129,9 @@ function checkPrintedCards(room, api) {
     assert.deepEqual(new Set(all), new Set(pool));
 }
 
-test('all levels deal hands of 2–7 with one write-in and every printed card accounted for', () => {
+test('all levels deal hands of 5–7 with one write-in and every printed card accounted for', () => {
     for (const level of Object.keys(poolSizes)) {
-        for (let size = 2; size <= 7; size++) {
+        for (let size = 5; size <= 7; size++) {
             const room = lobby(size);
             room.settings.levelLimit = level;
             const api = game(room);
@@ -132,44 +139,109 @@ test('all levels deal hands of 2–7 with one write-in and every printed card ac
             assert.equal(room.phase, 'playing');
             const hands = Object.values(room.hands);
             assert.ok(hands.every(h => h.length === size && h.at(-1) === api.WRITE_IN));
+            hands.forEach(h => checkBalance(h, api));
             checkPrintedCards(room, api);
         }
     }
 });
 
-test('older phrase piles preserve order and refill within the level without repeating held cards', () => {
+function checkBalance(hand, api) {
+    const counts = Object.fromEntries(api.TONES.map(t => [t, 0]));
+    for (const id of hand.slice(0, -1)) counts[api.whiteCards.get(id).tone]++;
+    assert.equal(hand.at(-1), api.WRITE_IN);
+    assert.ok(counts.praise && counts.criticism && counts.open);
+    if (hand.length >= 6) assert.ok(counts.wild);
+    assert.ok(Math.max(...Object.values(counts)) <= 2);
+}
+
+test('every prompt has exactly one supported reading per gap and works with every printed card', () => {
+    const api = game();
+    for (const card of api.getAllBlackCards()) {
+        assert.equal(api.gapCount(card), card.slots.length);
+        assert.ok(api.blackCardDecks[card.topic].cards.includes(card));
+        assert.doesNotMatch(card.text, /[{}\[\]]|undefined/);
+        card.slots.forEach((slot, i) => {
+            assert.ok(['idea', 'view'].includes(slot));
+            for (const [base, pair] of api.whiteCards) {
+                assert.equal(api.reading(base, card, i), pair[slot]);
+            }
+        });
+    }
+});
+
+test('a depleted pile refills within the level without repeating a held card', () => {
     const room = lobby();
-    room.settings.levelLimit = 'B1';
+    room.settings.levelLimit = 'B2';
     const api = game(room);
-    room.hands = { Jo: ['amazing', api.WRITE_IN] };
-    room.deck = ['amazing', 'funny', 'funny', 'wildly inventive', 'boring'];
-    const { drawn, remainingDeck } = api.drawUniqueCardsFromRoom(room, 3);
-    assert.deepEqual([...drawn.slice(0, 2)], ['funny', 'boring']);
-    room.hands.Sam = drawn;
+    const [held, other] = api.getWhitePoolForLevel();
+    room.hands = { Jo: [held, api.WRITE_IN] };
+    room.deck = [held, other, other, 306, 'unknown', 0];
+    const { drawn, remainingDeck } = api.drawUniqueCardsFromRoom(room, 4);
+    room.hands.Sam = [...drawn, api.WRITE_IN];
     room.deck = remainingDeck;
+    checkPrintedCards(room, api);
+    checkBalance(room.hands.Sam, api);
+});
+
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test('two swaps per turn protect the write-in and return both spent cards to the deck', async () => {
+    const room = lobby();
+    const api = game(room);
+    api.window.startGame();
+    room.judge = 'Max';
+    const hand = room.hands.Jo;
+    api.swap(api.WRITE_IN);
+    await flush();
+    assert.equal(hand.at(-1), api.WRITE_IN);
+    for (let i = 0; i < 2; i++) {
+        const target = hand[i];
+        api.swap(target);
+        await flush();
+        assert.ok(!hand.includes(target));
+        checkBalance(hand, api);
+        checkPrintedCards(room, api);
+    }
+    assert.equal(room.exchanged.Jo, 2);
+    const bases = hand.slice(0, 2);
+    const retained = hand.slice(2);
+    room.submissions = { Jo: { bases } };
+    room.phase = 'round_end';
+    api.window.nextTurn();
+    await flush();
+    assert.equal(hand.length, 5);
+    assert.deepEqual(hand.slice(2), retained);
+    assert.ok(bases.every(word => !hand.includes(word)));
+    assert.equal(room.exchanged, null);
+    checkBalance(hand, api);
     checkPrintedCards(room, api);
 });
 
-test('swaps and two printed answers return cards to the pile and restore a swapped blank', async () => {
-    for (const swapBlank of [true, false]) {
-        const room = lobby();
-        const api = game(room);
-        api.window.startGame();
-        room.judge = 'Max';
-        const hand = room.hands.Jo;
-        const target = swapBlank ? api.WRITE_IN : hand[0];
-        api.swap(target);
-        await new Promise(resolve => setImmediate(resolve));
-        assert.ok(!hand.includes(target));
-        checkPrintedCards(room, api);
-        const bases = hand.slice(0, 2);
-        room.submissions = { Jo: { bases } };
-        room.phase = 'round_end';
-        api.window.nextTurn();
-        assert.equal(hand.length, 5);
-        assert.equal(hand.at(-1), api.WRITE_IN);
-        assert.ok(bases.every(word => !hand.includes(word)));
-        checkPrintedCards(room, api);
+test('targeting the same tone for 1,200 turns preserves choice and the complete printed deck', async () => {
+    for (const level of Object.keys(poolSizes)) {
+        for (const size of [5, 6, 7]) {
+            const room = lobby(size);
+            room.settings.levelLimit = level;
+            room.settings.rounds = 1000;
+            const api = game(room);
+            api.window.startGame();
+            for (let i = 0; i < 200; i++) {
+                const tone = i < 100 ? 'praise' : 'criticism';
+                room.submissions = {};
+                for (const [player, hand] of Object.entries(room.hands)) {
+                    checkBalance(hand, api);
+                    if (player === room.judge) continue;
+                    const bases = hand.filter(key => api.whiteCards.get(key)?.tone === tone);
+                    if (bases.length === 1 && i % 2) bases.push(hand.find(k => k !== bases[0]));
+                    room.submissions[player] = { bases };
+                }
+                room.phase = 'round_end';
+                api.window.nextTurn();
+                await flush();
+                assert.equal(room.phase, 'playing');
+                checkPrintedCards(room, api);
+            }
+        }
     }
 });
 
@@ -184,10 +256,11 @@ test('a write-in can complete either gap, and played cards refill on rotation', 
         const [used, retained] = room.hands.Jo;
         const custom = 'delightfully <odd>';
         const earlier = firstBlank ? { base: api.WRITE_IN, word: custom } : { base: used, word: used };
+        api.input.value = used;
         api.submit(used, { base: used, word: used });
         assert.ok(!room.submissions);
         const player = game(room);
-        player.input.value = custom;
+        player.input.value = firstBlank ? used : custom;
         player.submit(firstBlank ? used : api.WRITE_IN, earlier);
         await new Promise(resolve => setImmediate(resolve));
         assert.deepEqual([...room.submissions.Jo.phrases], firstBlank ? [custom, used] : [used, custom]);
@@ -231,4 +304,98 @@ test('stale commits cannot overwrite newer votes and presence recovers on reconn
     roomRequest(room, { ...watch, player: 'Max' }, 50010);
     assert.ok(room.data.players.Max.online);
     assert.equal(roomRequest(room, { action: 'read' }, ROOM_LIFETIME + 50011).data, null);
+});
+
+test('edits never replace the base card ID or leak to the next hand', async () => {
+    const room = lobby();
+    const api = game(room);
+    api.window.startGame();
+    room.judge = 'Max';
+    room.blackCard = api.getAllBlackCards().find(c => c.slots.join() === 'view,idea');
+    const [one, two, saved] = room.hands.Jo;
+    api.input.value = 'an edit of my own';
+    api.submit(two, { base: one, word: 'a little too close to home' });
+    await flush();
+    assert.deepEqual([...room.submissions.Jo.bases], [one, two]);
+    assert.equal(room.submissions.Jo.word, 'a little too close to home / an edit of my own');
+    room.phase = 'round_end';
+    api.window.nextTurn();
+    await flush();
+    assert.equal(room.hands.Jo[2], saved);
+    assert.ok(!room.hands.Jo.includes(one) && !room.hands.Jo.includes(two));
+    checkPrintedCards(room, api);
+});
+
+test('only the judge can recognise an entry, and the final crowd vote awards it exactly once', async () => {
+    const room = lobby();
+    room.phase = 'judging';
+    room.judge = 'Jo';
+    room.submissions = { Sam: { word: 'first' }, Max: { word: 'second' } };
+    const host = game(room);
+    const guest = game(room, 'Max');
+    guest.window.judgePickWinner('Sam', 'wit');
+    await flush();
+    assert.equal(room.judgePick, undefined);
+    host.window.judgePickWinner('Sam', 'missing');
+    assert.equal(room.judgePick, undefined);
+    host.window.judgePickWinner('Sam', 'wit');
+    await flush();
+    assert.equal(room.phase, 'judging');
+    assert.equal(room.players.Sam.awards, undefined);
+    room.crowdVotes = { Sam: 'Max' };
+    guest.window.castCrowdVote('Sam');
+    await flush();
+    host.finaliseTurnResultsInData(room);
+    assert.equal(room.roundResult.judgeWinner.award, 'wit');
+    assert.equal(room.players.Sam.awards.wit, 1);
+    assert.equal(room.players.Sam.score, 6);
+    assert.equal(room.players.Max.score, 1);
+    room.players.Max.awards = { wit: 1 };
+    const [award] = host.achievements(room.players);
+    assert.deepEqual([...award.names], ['Sam', 'Max']);
+    room.phase = 'game_over';
+    host.window.playAgain();
+    await flush();
+    assert.equal(host.achievements(room.players).length, 0);
+    assert.equal(room.players.Sam.score, 0);
+    assert.equal(room.phase, 'lobby');
+});
+
+test('two players can finish without crowd votes or recognition', async () => {
+    const room = lobby();
+    delete room.players.Max;
+    room.phase = 'judging';
+    room.judge = 'Jo';
+    room.submissions = { Sam: { word: 'only entry' } };
+    const api = game(room);
+    api.window.judgePickWinner('Sam');
+    await flush();
+    assert.equal(room.phase, 'round_end');
+    assert.equal(room.players.Sam.score, 5);
+    assert.equal(api.achievements(room.players).length, 0);
+});
+
+test('large B2 and C1 classes keep balanced hands right up to the reserve', async () => {
+    for (const [level, total] of Object.entries(poolSizes)) {
+        for (const size of [5, 6, 7]) {
+            const room = lobby(size);
+            room.settings.levelLimit = level;
+            const capacity = Math.floor((total - 8) / (size - 1));
+            for (let i = 3; i < capacity; i++) room.players['Player ' + i] = { online: true };
+            const api = game(room);
+            api.window.startGame();
+            for (let i = 0; i < 10; i++) {
+                room.submissions = {};
+                for (const [name, hand] of Object.entries(room.hands)) {
+                    assert.equal(hand.length, size);
+                    checkBalance(hand, api);
+                    room.submissions[name] = { bases: hand.slice(0, 2) };
+                }
+                checkPrintedCards(room, api);
+                room.phase = 'round_end';
+                api.window.nextTurn();
+                await flush();
+            }
+        }
+    }
 });

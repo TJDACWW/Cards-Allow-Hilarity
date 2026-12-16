@@ -15,6 +15,11 @@ let lastCelebratedGameId = null;
 let isActionBusy = false;
 let displayedTurnId = null;
 let firstCard = null;
+let pendingWinner = null;
+let pendingAward = '';
+const SWAPS = 2;
+const EDITION = 3;
+const drafts = new Map();
 
 function serverNow() { return Rooms.now(); }
 
@@ -80,23 +85,83 @@ function getOnlinePlayers(roomData) {
     return Object.keys(players).filter(p => players[p]?.online !== false);
 }
 
-function drawUniqueCardsFromRoom(roomData, count) {
-    const pool = getWhitePoolForLevel(roomData.settings?.levelLimit || 'C1');
-    const unavailable = new Set(Object.values(roomData.hands || {}).flat().map(word => whiteCardIds.get(word)));
-    const deck = [];
-    // Only the draw pile travels as numbers. Older rooms stored phrases here.
-    for (const entry of roomData.deck || []) {
-        const id = typeof entry === 'string' ? whiteCardIds.get(entry) : entry;
-        if (!Number.isInteger(id) || !pool[id] || unavailable.has(id)) continue;
-        deck.push(id);
-        unavailable.add(id);
-    }
-    if (deck.length < count) {
-        const refill = [...pool.keys()].filter(id => !unavailable.has(id));
-        deck.push(...shuffleArray(refill));
-    }
+// Keep two spare copies of each tone. A double play can be replaced
+// before either original goes back, even when a class fills the room.
+const SPARES = 2;
 
-    return { drawn: deck.slice(0, count).map(id => pool[id]), remainingDeck: deck.slice(count) };
+function toneCounts(keys) {
+    const counts = Object.fromEntries(TONES.map(t => [t, 0]));
+    for (const key of keys) {
+        const card = whiteCards.get(key);
+        if (card) counts[card.tone]++;
+    }
+    return counts;
+}
+
+// Cards stay in shuffled order within their tone. The prompt, current
+// topic, judge and player scores never enter this calculation.
+function takeCards(deck, pool, count, kept = [], returning = [], largeDeal = false) {
+    const counts = toneCounts(kept);
+    const stock = toneCounts([...deck.map(id => pool[id]), ...returning]);
+    const drawn = [];
+    const size = count + Object.values(counts).reduce((a, b) => a + b, 0);
+    const required = TONES.slice(0, largeDeal || size >= 5 ? 4 : Math.min(size, 3));
+    while (drawn.length < count) {
+        const missing = required.filter(t => counts[t] === 0);
+        const forced = missing.length >= count - drawn.length;
+        let choices = (forced ? missing : TONES).filter(t => counts[t] < 2 && stock[t] > SPARES);
+        if (!choices.length) break;
+        // For exceptionally large opening deals, spread extra cards evenly
+        // across the room so the last players have the same range of choices.
+        if (largeDeal) {
+            if (missing.length) choices = choices.filter(t => missing.includes(t));
+            const highest = Math.max(...choices.map(t => stock[t]));
+            choices = choices.filter(t => stock[t] === highest);
+        }
+        const weights = choices.map(t => (counts[t] ? 1 : 4) * (t === 'wild' ? 0.75 : 1));
+        let ticket = Math.random() * weights.reduce((sum, w) => sum + w, 0);
+        const tone = choices.find((t, i) => (ticket -= weights[i]) < 0) || choices[0];
+        const index = deck.findIndex(id => whiteCards.get(pool[id]).tone === tone);
+        if (index < 0) break;
+        const [id] = deck.splice(index, 1);
+        drawn.push(pool[id]);
+        counts[tone]++;
+        stock[tone]--;
+    }
+    return drawn;
+}
+
+function drawUniqueCardsFromRoom(room, count, kept = [], returning = []) {
+    const pool = getWhitePoolForLevel(room.settings.levelLimit);
+    const seen = new Set(Object.values(room.hands || {}).flat().map(word => whiteCardIds.get(word)));
+    const deck = [];
+    for (const entry of room.deck || []) {
+        const id = typeof entry === 'string' ? whiteCardIds.get(entry) : entry;
+        if (!Number.isInteger(id) || !pool[id] || seen.has(id)) continue;
+        deck.push(id);
+        seen.add(id);
+    }
+    const refill = [...pool.keys()].filter(id => !seen.has(id));
+    deck.push(...shuffleArray(refill));
+    return { drawn: takeCards(deck, pool, count, kept, returning), remainingDeck: deck };
+}
+
+const recognitions = {
+    wit: ['Wit', 'Sharp mind'],
+    humour: ['Humour', 'Class comedian'],
+    originality: ['Originality', 'Original thinker'],
+    eloquence: ['Eloquence', 'Silver tongue'],
+    criticism: ['Savage criticism', 'Fearless critic'],
+    subtlety: ['Subtlety', 'Master of subtlety']
+};
+
+function achievements(players) {
+    return Object.entries(recognitions).flatMap(([key, [, title]]) => {
+        const count = player => Number(players[player].awards?.[key]) || 0;
+        const names = Object.keys(players);
+        const best = Math.max(0, ...names.map(count));
+        return best ? [{ key, title, best, names: names.filter(name => count(name) === best) }] : [];
+    });
 }
 
 function getEligibleCrowdVoters(roomData) {
@@ -110,6 +175,7 @@ function getEligibleCrowdVoters(roomData) {
 }
 
 function finaliseTurnResultsInData(roomData) {
+    if (roomData.phase === 'round_end' || roomData.phase === 'game_over') return;
     const submissions = roomData.submissions || {};
     const validSubmitters = Object.keys(submissions);
 
@@ -118,6 +184,12 @@ function finaliseTurnResultsInData(roomData) {
     if (jPickName && roomData.players?.[jPickName] && submissions[jPickName]) {
         roomData.players[jPickName].score = (roomData.players[jPickName].score || 0) + 5;
         judgeWinner = { name: jPickName, word: submissions[jPickName].word };
+        const key = roomData.judgeAward;
+        if (Object.hasOwn(recognitions, key)) {
+            const awards = roomData.players[jPickName].awards ||= {};
+            awards[key] = (awards[key] || 0) + 1;
+            judgeWinner.award = key;
+        }
     }
 
     const votes = roomData.crowdVotes || {};
@@ -154,7 +226,7 @@ function finaliseTurnResultsInData(roomData) {
 // ==========================================
 // SESSION, PRESENCE, THEME & SOUND
 // ==========================================
-const SESSION_KEY = 'cah_review_v2_session';
+const SESSION_KEY = 'cah_review_v3_session';
 
 function saveSession(name, code) {
     const saved = JSON.stringify({ name, code });
@@ -222,7 +294,7 @@ function initApp() {
         Rooms.read(session.code).then(data => {
             const player = data?.players?.[session.name];
             // Rejoin a refreshed tab. A new tab can join as a separate player.
-            if (player && (tabSession || !player.online) && !roomCode) {
+            if (data?.edition === EDITION && player && (tabSession || !player.online) && !roomCode) {
                 myName = session.name;
                 roomCode = session.code;
                 isHost = data.host === myName;
@@ -250,13 +322,14 @@ window.createRoom = async function() {
         for (let attempt = 0; attempt < 10; attempt++) {
             roomCode = generateRoomCode();
             const result = await Rooms.transact(roomCode, existing => existing ? undefined : {
+                edition: EDITION,
                 host: myName,
                 phase: 'lobby',
                 settings: {
                     levelLimit: 'C1',
                     useAllBlackCards: false,
                     rounds: 3,
-                    handSize: 5,
+                    handSize: 7,
                     timerEnabled: false,
                     timerSeconds: 60
                 },
@@ -282,7 +355,8 @@ window.joinRoom = function() {
 
     isActionBusy = true;
     Rooms.transact(roomCode, roomData => {
-        if (!roomData) return; // Abort cleanly if room doesn't exist
+        if (!roomData) return;
+        if (roomData.edition !== EDITION) throw Error('older edition');
         if (!roomData.players) roomData.players = {};
 
         if (!roomData.players[myName]) {
@@ -290,9 +364,9 @@ window.joinRoom = function() {
             if (roomData.phase !== 'lobby') {
                 if (!roomData.judgeOrder) roomData.judgeOrder = [];
                 if (!roomData.judgeOrder.includes(myName)) roomData.judgeOrder.push(myName);
-                const hSize = roomData.settings?.handSize || 5;
+                const hSize = roomData.settings?.handSize || 7;
                 const { drawn, remainingDeck } = drawUniqueCardsFromRoom(roomData, hSize - 1);
-                if (drawn.length !== hSize - 1) return;
+                if (drawn.length !== hSize - 1) throw Error('full');
                 if (!roomData.hands) roomData.hands = {};
                 roomData.hands[myName] = [...drawn, WRITE_IN];
                 roomData.deck = remainingDeck;
@@ -306,6 +380,8 @@ window.joinRoom = function() {
         isHost = result.data.host === myName;
         enterGame();
     }).catch(error => {
+        if (error.message === 'full') return alert('This room is full.');
+        if (error.message === 'older edition') return alert('This room uses a different deck. Refresh the game and ask the host for a new code.');
         reportRoomError(error, 'Could not join this room. Check your connection and room code.');
     }).finally(() => { isActionBusy = false; });
 };
@@ -329,7 +405,7 @@ window.claimHost = function() {
 window.kickLobbyPlayer = function(targetPlayer) {
     if (!isHost || targetPlayer === myName) return;
     changeRoom((roomData) => {
-        if (!roomData || roomData.phase !== 'lobby') return;
+        if (!roomData || roomData.phase !== 'lobby' || roomData.host !== myName) return;
         if (!roomData.players?.[targetPlayer]) return;
         if (Object.keys(roomData.players).length <= 1) return;
         delete roomData.players[targetPlayer];
@@ -341,7 +417,7 @@ window.adjustSetting = function(key, delta) {
     if(!isHost || !latestRoomData || latestRoomData.phase !== 'lobby') return;
     const s = { ...(latestRoomData.settings || {}) };
     if (key === 'rounds') s.rounds = Math.min(10, Math.max(1, (s.rounds || 3) + delta));
-    else if (key === 'handSize') s.handSize = Math.min(7, Math.max(2, (s.handSize || 5) + delta));
+    else if (key === 'handSize') s.handSize = Math.min(7, Math.max(5, (s.handSize || 7) + delta));
     else if (key === 'timerSeconds') s.timerSeconds = Math.min(120, Math.max(30, (s.timerSeconds || 60) + delta));
     updateSettings(s);
 };
@@ -425,16 +501,16 @@ function listenToRoom() {
         const players = data.players || {};
         const sortedPlayerNames = Object.keys(players).sort((a, b) => (players[a].joinedAt || 0) - (players[b].joinedAt || 0));
 
-        const settings = data.settings || { levelLimit: 'C1', useAllBlackCards: false, rounds: 3, handSize: 5, timerEnabled: false, timerSeconds: 60 };
+        const settings = data.settings || { levelLimit: 'C1', useAllBlackCards: false, rounds: 3, handSize: 7, timerEnabled: false, timerSeconds: 60 };
         document.getElementById('settingRoundsVal').innerText = settings.rounds || 3;
-        document.getElementById('settingHandVal').innerText = settings.handSize || 5;
+        document.getElementById('settingHandVal').innerText = settings.handSize || 7;
         document.getElementById('settingTimerVal').innerText = formatSeconds(settings.timerSeconds || 60);
         
         const lvl = settings.levelLimit || 'C1';
         const lvlBtn = document.getElementById('levelToggleBtn');
         const lvlPoolSize = getWhitePoolForLevel(lvl).length.toLocaleString('en-GB');
         lvlBtn.innerText = lvl;
-        document.getElementById('levelLimitDesc').innerText = `Up to ${lvl} level (${lvlPoolSize} cards)`;
+        document.getElementById('levelLimitDesc').innerText = `${lvlPoolSize} printed cards`;
         lvlBtn.classList.toggle('opacity-70', !isHost);
         lvlBtn.classList.toggle('pointer-events-none', !isHost);
 
@@ -542,20 +618,42 @@ function listenToRoom() {
         if (data.selectedCategory && data.selectedCategory !== 'ALL' && blackCardDecks[data.selectedCategory]) {
             catPill.innerText = blackCardDecks[data.selectedCategory].title;
         } else {
-            catPill.innerText = '🌐 All Cards';
+            catPill.innerText = blackCardDecks[data.blackCard.topic]?.title || 'All themes';
         }
 
         if (displayedTurnId !== data.turnId) {
             displayedTurnId = data.turnId;
+            pendingWinner = null;
+            pendingAward = '';
+            drafts.clear();
+            document.querySelector('main').scrollTop = 0;
+            document.getElementById('discussion').open = false;
             firstCard = null;
             selectedBaseCard = null;
             document.getElementById('customAnswer').value = '';
         }
+        if (data.phase === 'playing' && myName !== data.judge) {
+            const newHand = data.hands?.[myName] || [];
+            if (JSON.stringify(newHand) !== JSON.stringify(renderedHand)) {
+                const newlyDrawn = new Set();
+                newHand.forEach((word, idx) => {
+                    if (renderedHand[idx] !== word) newlyDrawn.add(idx);
+                });
+                pendingDrawIndices = newlyDrawn;
+                renderedHand = [...newHand];
+                selectedBaseCard = null;
+                if (newlyDrawn.size > 0 && !data.submissions?.[myName]) {
+                    playSfxDraw(newlyDrawn.size);
+                }
+            }
+            currentHand = newHand;
+        }
+
         renderPrompt(data);
         document.getElementById('reviewTip').innerText = data.blackCard.tip;
         const judgeBadge = document.getElementById('judgeExpectedBadge');
-        judgeBadge.innerText = gapCount(data.blackCard) === 2 ? 'Pick 2' : 'Pick 1';
-        judgeBadge.className = myName === data.judge
+        judgeBadge.innerText = gapCount(data.blackCard) === 2 ? 'Two gaps' : 'One gap';
+        judgeBadge.className = myName === data.judge && data.phase === 'playing'
             ? "text-[10px] uppercase font-black tracking-wider px-2.5 py-0.5 rounded-full border bg-indigo-950 border-indigo-400/60 text-indigo-200"
             : 'hidden';
 
@@ -605,7 +703,9 @@ function listenToRoom() {
             } else {
                 if (jWin) {
                     document.getElementById('judgeResultBlock').classList.remove('hidden');
-                    document.getElementById('winningWordText').innerText = jWin.word || '';
+                    const recognition = document.getElementById('winningWordText');
+                    recognition.hidden = !Object.hasOwn(recognitions, jWin.award);
+                    recognition.textContent = recognition.hidden ? '' : '★ ' + recognitions[jWin.award][0];
                     document.getElementById('winningSummaryLine').innerHTML = `<span class="text-emerald-500">${escHtml(jWin.name || '')}</span> wins 5 points!`;
                 } else {
                     document.getElementById('judgeResultBlock').classList.add('hidden');
@@ -670,23 +770,6 @@ function listenToRoom() {
 
         rView.classList.add('hidden');
 
-        if (data.phase === 'playing' && myName !== data.judge) {
-            const newHand = data.hands?.[myName] || [];
-            if (JSON.stringify(newHand) !== JSON.stringify(renderedHand)) {
-                const newlyDrawn = new Set();
-                newHand.forEach((word, idx) => {
-                    if (renderedHand[idx] !== word) newlyDrawn.add(idx);
-                });
-                pendingDrawIndices = newlyDrawn;
-                renderedHand = [...newHand];
-                selectedBaseCard = null;
-                if (newlyDrawn.size > 0 && !data.submissions?.[myName]) {
-                    playSfxDraw(newlyDrawn.size);
-                }
-            }
-            currentHand = newHand;
-        }
-
         if (myName === data.judge) {
             pView.classList.add('hidden');
             cView.classList.add('hidden');
@@ -706,9 +789,8 @@ function listenToRoom() {
             if (mySub) {
                 showSubmittedUI(mySub.word, false);
             } else {
-                const alreadyExchanged = !!(data.exchanged && data.exchanged[myName]);
-                showActiveHandUI(alreadyExchanged);
-                renderHandFan();
+                showActiveHandUI();
+                renderHand();
             }
         }
     }, error => reportRoomError(error, 'Room updates stopped. Check your connection and reload the page.'));
@@ -739,8 +821,8 @@ function startTimerLoop(deadline, turnId) {
             }
         }
     };
-    tick();
     timerInterval = setInterval(tick, 250);
+    tick();
 }
 
 function stopTimerLoop() {
@@ -768,6 +850,7 @@ function launchFirstTurnWithCategory(roomData, catId) {
     roomData.submissions = null;
     roomData.exchanged = null;
     roomData.judgePick = null;
+    roomData.judgeAward = null;
     roomData.crowdVotes = null;
     roomData.roundResult = null;
     roomData.categoryTieCandidates = null;
@@ -794,7 +877,7 @@ function renderCategoryVoteView(data) {
     const choices = data.categoryChoices || [];
     const votes = data.categoryVotes || {};
     const tieCandidates = data.categoryTieCandidates || null;
-    const firstJudge = data.judgeOrder?.[0] || data.judge;
+    const firstJudge = data.judge;
     const firstJudgeOffline = !isPlayerOnline(data, firstJudge);
     const hostOffline = !isPlayerOnline(data, data.host);
     const myVote = votes[myName] || null;
@@ -904,6 +987,7 @@ window.hostForceLockCategoryVotes = function() {
     isActionBusy = true;
     changeRoom((roomData) => {
         if (!roomData || roomData.phase !== 'category_vote' || roomData.categoryTieCandidates) return;
+        if (roomData.host !== myName && isPlayerOnline(roomData, roomData.host)) return;
         resolveCategoryVotesInData(roomData);
         return roomData;
     }).finally(() => { isActionBusy = false; });
@@ -916,7 +1000,7 @@ window.breakCategoryTie = function(catId) {
 
     changeRoom((roomData) => {
         if (!roomData || roomData.phase !== 'category_vote' || !roomData.categoryTieCandidates) return;
-        const firstJudge = roomData.judgeOrder?.[0] || roomData.judge;
+        const firstJudge = roomData.judge;
         const firstJudgeOffline = !isPlayerOnline(roomData, firstJudge);
         if (myName !== firstJudge && !firstJudgeOffline) return;
         if (!roomData.categoryTieCandidates.includes(catId)) return;
@@ -926,12 +1010,12 @@ window.breakCategoryTie = function(catId) {
 };
 
 // ==========================================
-// GAMEPLAY, CARD FAN & VOTING ACTIONS
+// GAMEPLAY, HAND & VOTING ACTIONS
 // ==========================================
 window.startGame = function() {
     if (!isHost) return;
     changeRoom((roomData) => {
-        if (!roomData) return;
+        if (roomData.phase !== 'lobby' || roomData.host !== myName) return;
         const players = roomData.players || {};
         // Start with online players first in judgeOrder (keep offline in case they reconnect)
         const onlineNames = Object.keys(players)
@@ -940,15 +1024,19 @@ window.startGame = function() {
         if (onlineNames.length < 2) return;
 
         const allNames = Object.keys(players).sort((a, b) => (players[a].joinedAt || 0) - (players[b].joinedAt || 0));
-        const settings = roomData.settings || { levelLimit: 'C1', useAllBlackCards: false, rounds: 3, handSize: 5, timerEnabled: false, timerSeconds: 60 };
-        const handSize = settings.handSize || 5;
+        const settings = roomData.settings || { levelLimit: 'C1', useAllBlackCards: false, rounds: 3, handSize: 7, timerEnabled: false, timerSeconds: 60 };
+        const handSize = settings.handSize = Math.max(5, Math.min(7, settings.handSize || 7));
+        if (!LEVEL_ORDER.includes(settings.levelLimit)) settings.levelLimit = 'B2';
         
         const pool = getWhitePoolForLevel(settings.levelLimit || 'C1');
         const deck = shuffleArray(pool.keys());
-        if (deck.length < allNames.length * (handSize - 1)) return;
+        if (deck.length < allNames.length * (handSize - 1) + TONES.length * SPARES) return;
+        const largeDeal = allNames.length * 2 + SPARES > pool.length / TONES.length;
         const hands = {};
         allNames.forEach(p => {
-            hands[p] = [...deck.splice(0, handSize - 1).map(id => pool[id]), WRITE_IN];
+            hands[p] = [...shuffleArray(takeCards(deck, pool, handSize - 1, [], [], largeDeal)), WRITE_IN];
+            players[p].awards = {};
+            players[p].score = 0;
         });
 
         roomData.gameId = Date.now();
@@ -961,6 +1049,7 @@ window.startGame = function() {
         roomData.submissions = null;
         roomData.exchanged = null;
         roomData.judgePick = null;
+        roomData.judgeAward = null;
         roomData.crowdVotes = null;
         roomData.roundResult = null;
         roomData.categoryVotes = null;
@@ -984,56 +1073,56 @@ window.startGame = function() {
     });
 };
 
-function renderPrompt(data) {
-    const winner = data.roundResult?.judgeWinner?.name;
-    const phrases = data.phase === 'round_end' && winner ? data.submissions[winner].phrases
-        : data.phase === 'playing' ? (data.submissions?.[myName]?.phrases || [firstCard?.word]) : [];
-    const el = document.getElementById('blackCardText');
+function fillSentence(el, prompt, words) {
     el.replaceChildren();
-    data.blackCard.text.split('_____').forEach((part, i) => {
+    prompt.text.split('_____').forEach((part, i) => {
         if (i) {
-            const gap = document.createElement('span');
-            gap.className = 'min-w-[55px] border-b-2 border-indigo-400 text-indigo-300 px-1 text-center';
-            gap.textContent = phrases[i - 1] || '_____';
+            const gap = document.createElement('strong');
+            gap.className = 'filled-gap';
+            gap.textContent = words[i - 1] || '_____';
             el.append(gap);
         }
         el.append(part);
     });
 }
 
-function showActiveHandUI(alreadyExchanged) {
+function renderPrompt(data) {
+    const winner = data.roundResult?.judgeWinner?.name;
+    const sub = data.submissions?.[data.phase === 'round_end' ? winner : myName];
+    const editing = data.phase === 'playing' && myName !== data.judge;
+    const draft = firstCard ? [firstCard.word] : [];
+    if (selectedBaseCard) draft.push(document.getElementById('customAnswer').value.trim());
+    const words = data.phase === 'round_end' || editing ? sub?.phrases || (editing ? draft : []) : [];
+    fillSentence(document.getElementById('blackCardText'), data.blackCard, words);
+}
+
+function showActiveHandUI() {
     const pair = gapCount(latestRoomData.blackCard) === 2;
+    const input = document.getElementById('customAnswer');
     const blank = selectedBaseCard === WRITE_IN;
-    document.getElementById('customAnswer').classList.toggle('hidden', !blank);
+    const submit = document.getElementById('submitCardBtn');
+    const swaps = SWAPS - (Number(latestRoomData.exchanged?.[myName]) || 0);
     document.getElementById('undoCardBtn').classList.toggle('hidden', !firstCard);
-    document.getElementById('handPrompt').innerText = pair
-        ? (firstCard ? 'Tap a card for the second gap' : 'Tap a card for the first gap')
-        : 'Tap a card in your fan below';
-    document.getElementById('submitCardBtn').innerText = pair
-        ? (firstCard ? 'Submit Both Cards' : 'Fill First Gap') : 'Submit Card';
+    const changesForm = pair && latestRoomData.blackCard.slots[0] !== latestRoomData.blackCard.slots[1];
+    const second = changesForm ? 'Same cards, new wording. Choose another for gap two.' : 'Choose another card for gap two';
+    document.getElementById('handPrompt').textContent = pair
+        ? (firstCard ? second : 'Pick a card for the first gap')
+        : 'Pick a card to preview your review';
+    submit.textContent = pair ? (firstCard ? 'Submit both' : 'Fill first gap') : 'Submit';
+    submit.disabled = !input.value.trim();
     document.getElementById('submittedState').classList.add('hidden');
     document.getElementById('cardActionPanel').classList.remove('hidden');
     document.getElementById('handFanStage').classList.remove('hidden');
-
-    if(selectedBaseCard) {
-        document.getElementById('noCardSelectedPrompt').classList.add('hidden');
-        document.getElementById('cardSelectedControls').classList.remove('hidden');
-        document.getElementById('selectedWordLabel').innerText = selectedBaseCard;
-
-        const swapBtn = document.getElementById('swapBtn');
-        if (alreadyExchanged) {
-            swapBtn.disabled = true;
-            swapBtn.innerText = "Swap Used";
-            swapBtn.className = "text-[11px] font-bold px-2.5 py-1 rounded-lg opacity-40 theme-inset border cursor-not-allowed";
-        } else {
-            swapBtn.disabled = false;
-            swapBtn.innerText = "↻ Swap Card";
-            swapBtn.className = "text-[11px] font-extrabold px-2.5 py-1 rounded-lg theme-inset theme-accent-text border transition card-press";
-        }
-    } else {
-        document.getElementById('cardSelectedControls').classList.add('hidden');
-        document.getElementById('noCardSelectedPrompt').classList.remove('hidden');
-    }
+    document.getElementById('noCardSelectedPrompt').classList.toggle('hidden', !!selectedBaseCard);
+    document.getElementById('cardSelectedControls').classList.toggle('hidden', !selectedBaseCard);
+    if (!selectedBaseCard) return;
+    document.getElementById('selectedWordLabel').textContent = blank ? 'Write your own' : 'Use as dealt or edit';
+    const swap = document.getElementById('swapBtn');
+    swap.hidden = blank;
+    swap.disabled = swaps <= 0;
+    swap.textContent = swaps > 0 ? 'Swap (' + swaps + ' left)' : 'Swaps used';
+    const reset = document.getElementById('resetWord');
+    reset.hidden = blank || input.value === reading(selectedBaseCard, latestRoomData.blackCard, firstCard ? 1 : 0);
 }
 
 function showSubmittedUI(word, timedOut) {
@@ -1055,102 +1144,89 @@ function showSubmittedUI(word, timedOut) {
     }
 }
 
-function renderHandFan() {
+function renderHand() {
     const container = document.getElementById('handFanContainer');
-    container.innerHTML = '';
-
-    const N = currentHand.length;
-    container.className = N <= 3 ? "relative w-full h-44" : N <= 5 ? "relative w-full h-60" : "relative w-full h-[284px]";
-
-    const maxSpread = N <= 1 ? 0 : N === 2 ? 12 : Math.min(33, N * 5.1);
-    const selectedIdx = selectedBaseCard ? currentHand.indexOf(selectedBaseCard) : -1;
-
-    currentHand.forEach((baseWord, idx) => {
-        const isSelected = (idx === selectedIdx);
-        const baseAngle = N <= 1 ? 0 : -maxSpread + (idx * (2 * maxSpread) / (N - 1));
-
-        let offset = 0;
-        if (selectedIdx !== -1 && idx !== selectedIdx) {
-            const dist = Math.abs(idx - selectedIdx);
-            const push = Math.max(4, 10 - (dist - 1) * 2.5);
-            offset = idx < selectedIdx ? -push : push;
-        }
-        const finalAngle = Math.max(-37, Math.min(37, baseAngle + offset));
-        const isNewlyDrawn = pendingDrawIndices.has(idx);
-
+    container.replaceChildren();
+    currentHand.forEach((base, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'fan-card-slot text-left focus:outline-none';
-        btn.disabled = firstCard?.base === baseWord;
-        if (btn.disabled) btn.classList.add('opacity-40');
-        btn.style.zIndex = isSelected ? 40 : (idx + 1);
-        btn.style.transform = isSelected
-            ? `rotate(${finalAngle.toFixed(1)}deg) translateX(26px) scale(1.06)`
-            : `rotate(${finalAngle.toFixed(1)}deg)`;
-
-        const face = document.createElement('div');
-        face.className = `w-full h-full rounded-xl shadow-lg border-2 flex items-center justify-between pl-6 pr-4 transition-colors ${
-            isSelected
-                ? 'bg-indigo-50 text-indigo-950 border-indigo-500 ring-4 ring-indigo-500/40'
-                : 'bg-white text-slate-900 border-slate-300'
-        } ${isNewlyDrawn ? 'animate-card-draw' : ''}`;
-
-        if (isNewlyDrawn) {
-            face.style.animationDelay = pendingDrawIndices.size > 1 ? `${idx * 75}ms` : '0ms';
-        }
-
-        face.innerHTML = `
-            <span class="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0"></span>
-            <span class="${baseWord.length > 14 ? 'text-xs' : 'text-sm'} font-black tracking-tight whitespace-nowrap text-right">${escHtml(baseWord)}</span>
-        `;
-        // Longer phrases need the exposed edge of the card when the fan overlaps.
-        if (!isSelected && idx < N - 1 && N >= 4) {
-            face.lastElementChild.style.transform = 'translateY(-7px)';
-        }
-
-        btn.appendChild(face);
-        btn.onclick = () => selectBaseCard(baseWord);
+        btn.className = base === WRITE_IN ? 'hand-card write-in' : 'hand-card';
+        btn.disabled = firstCard?.base === base;
+        btn.setAttribute('aria-pressed', String(base === selectedBaseCard));
+        btn.textContent = btn.disabled ? firstCard.word : reading(base, latestRoomData.blackCard, firstCard ? 1 : 0);
+        if (pendingDrawIndices.has(idx)) btn.classList.add('animate-card-draw');
+        btn.onclick = () => selectBaseCard(base);
         container.appendChild(btn);
     });
-
     pendingDrawIndices.clear();
 }
 
-window.selectBaseCard = function(baseWord) {
+// Edits belong to the gap as well as the card, and never enter the room
+// before submission. A presence update must not overwrite work in progress.
+function draftKey(base) { return (firstCard ? '2:' : '1:') + base; }
+
+window.selectBaseCard = function(base) {
+    if (isActionBusy || firstCard?.base === base || !currentHand.includes(base)) return;
     playSfxSelect();
-    if (isActionBusy || firstCard?.base === baseWord) return;
-    selectedBaseCard = (selectedBaseCard === baseWord) ? null : baseWord;
-    const alreadyExchanged = !!(latestRoomData?.exchanged && latestRoomData.exchanged[myName]);
-    showActiveHandUI(alreadyExchanged);
-    renderHandFan();
-    if (selectedBaseCard === WRITE_IN) document.getElementById('customAnswer').focus();
+    selectedBaseCard = selectedBaseCard === base ? null : base;
+    const input = document.getElementById('customAnswer');
+    const printed = base === WRITE_IN ? '' : reading(base, latestRoomData.blackCard, firstCard ? 1 : 0);
+    input.value = selectedBaseCard ? drafts.get(draftKey(base)) ?? printed : '';
+    showActiveHandUI();
+    renderPrompt(latestRoomData);
+    renderHand();
+    if (selectedBaseCard === WRITE_IN) input.focus();
+    else if (selectedBaseCard) document.getElementById('blackCardText').scrollIntoView({ block: 'nearest' });
+};
+
+document.getElementById('customAnswer').addEventListener('input', event => {
+    if (!selectedBaseCard) return;
+    drafts.set(draftKey(selectedBaseCard), event.target.value);
+    showActiveHandUI();
+    renderPrompt(latestRoomData);
+});
+
+window.restorePrinted = function() {
+    if (!selectedBaseCard || selectedBaseCard === WRITE_IN) return;
+    drafts.delete(draftKey(selectedBaseCard));
+    document.getElementById('customAnswer').value = reading(selectedBaseCard, latestRoomData.blackCard, firstCard ? 1 : 0);
+    showActiveHandUI();
+    renderPrompt(latestRoomData);
 };
 
 window.exchangeSelectedCard = function() {
-    if (!selectedBaseCard || isActionBusy) return;
+    if (!selectedBaseCard || selectedBaseCard === WRITE_IN || isActionBusy || firstCard?.base === selectedBaseCard) return;
+    if (Number(latestRoomData.exchanged?.[myName]) >= SWAPS) return;
     isActionBusy = true;
     const targetCard = selectedBaseCard;
 
     changeRoom((roomData) => {
         if (!roomData || roomData.phase !== 'playing') return;
-        if (roomData.exchanged?.[myName] || roomData.submissions?.[myName]) return;
+        if (roomData.judge === myName || roomData.submissions?.[myName]) return;
+        const swaps = Number(roomData.exchanged?.[myName]) || 0;
+        if (swaps >= SWAPS) return;
         const hand = roomData.hands?.[myName];
         if (!Array.isArray(hand)) return;
         const idx = hand.indexOf(targetCard);
         if (idx === -1) return;
 
-        const { drawn, remainingDeck } = drawUniqueCardsFromRoom(roomData, 1);
+        const { drawn, remainingDeck } = drawUniqueCardsFromRoom(
+            roomData, 1, hand.filter(key => key !== targetCard), [targetCard]
+        );
         if (drawn.length === 0) return;
 
         hand[idx] = drawn[0];
-        if (targetCard !== WRITE_IN) remainingDeck.push(whiteCardIds.get(targetCard));
+        remainingDeck.push(whiteCardIds.get(targetCard));
         roomData.hands[myName] = hand;
         roomData.deck = remainingDeck;
         if (!roomData.exchanged) roomData.exchanged = {};
-        roomData.exchanged[myName] = true;
+        roomData.exchanged[myName] = swaps + 1;
         return roomData;
     }).then(result => {
-        if (!result.committed) alert('No other cards available to swap.');
+        if (result.committed) {
+            drafts.delete('1:' + targetCard);
+            drafts.delete('2:' + targetCard);
+        } else alert('No other cards available to swap.');
     })
       .finally(() => { isActionBusy = false; });
 };
@@ -1158,25 +1234,29 @@ window.exchangeSelectedCard = function() {
 window.undoFirstCard = function() {
     if (isActionBusy || !firstCard) return;
     selectedBaseCard = firstCard.base;
+    const previous = firstCard.word;
     firstCard = null;
+    document.getElementById('customAnswer').value = previous;
     renderPrompt(latestRoomData);
-    showActiveHandUI(!!latestRoomData.exchanged?.[myName]);
-    renderHandFan();
+    showActiveHandUI();
+    renderHand();
 };
 
 window.playSelectedCard = function() {
     if (!selectedBaseCard || isActionBusy || latestRoomData?.phase !== 'playing') return;
     const input = document.getElementById('customAnswer');
-    const word = selectedBaseCard === WRITE_IN ? input.value.trim() : selectedBaseCard;
+    const word = input.value.replace(/\s+/g, ' ').trim();
+    if (word.length > 80) return;
     if (!word) return input.focus();
     playSfxSelect();
     const card = { word, base: selectedBaseCard };
     if (gapCount(latestRoomData.blackCard) === 2 && !firstCard) {
         firstCard = card;
+        input.value = '';
         selectedBaseCard = null;
         renderPrompt(latestRoomData);
-        showActiveHandUI(!!latestRoomData.exchanged?.[myName]);
-        renderHandFan();
+        showActiveHandUI();
+        renderHand();
         return;
     }
     const played = firstCard ? [firstCard, card] : [card];
@@ -1184,7 +1264,8 @@ window.playSelectedCard = function() {
     changeRoom(roomData => {
         if (roomData.phase !== 'playing' || roomData.judge === myName || roomData.submissions?.[myName]) return;
         const bases = played.map(entry => entry.base);
-        if (new Set(bases).size !== gapCount(roomData.blackCard) ||
+        if (played.length !== gapCount(roomData.blackCard) || new Set(bases).size !== played.length ||
+            played.some(entry => !entry.word?.trim() || entry.word.length > 80) ||
             !bases.every(base => roomData.hands[myName].includes(base))) return;
         const phrases = played.map(entry => entry.word);
         roomData.submissions ||= {};
@@ -1202,7 +1283,10 @@ window.playSelectedCard = function() {
 };
 
 document.getElementById('customAnswer').addEventListener('keydown', event => {
-    if (event.key === 'Enter' && !event.isComposing) playSelectedCard();
+    if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        playSelectedCard();
+    }
 });
 
 function renderCrowdVoteView(data, judgeOffline) {
@@ -1218,6 +1302,8 @@ function renderCrowdVoteView(data, judgeOffline) {
     listEl.innerHTML = '';
 
     rescueBtn.classList.toggle('hidden', !(judgeOffline || isHost));
+    rescueBtn.innerText = data.judgePick ? 'Close voting and reveal results' :
+        judgeOffline ? 'Judge offline · Finish with crowd votes' : 'Host override · Finish without a judge’s pick';
 
     if (subKeys.length === 0) {
         promptEl.innerText = "Nobody submitted a card this turn.";
@@ -1244,8 +1330,8 @@ function renderCrowdVoteView(data, judgeOffline) {
         leftBox.className = "flex flex-col items-start min-w-0";
 
         const wordSpan = document.createElement('span');
-        wordSpan.className = "font-black text-base";
-        wordSpan.innerText = sub.word;
+        wordSpan.className = 'review-entry';
+        fillSentence(wordSpan, data.blackCard, sub.phrases || [sub.word]);
         leftBox.appendChild(wordSpan);
 
         if (isMine) {
@@ -1309,6 +1395,8 @@ function renderJudgeView(data) {
     const forceBtn = document.getElementById('judgeForceBtn');
     const finishVotesBtn = document.getElementById('judgeFinishVotesBtn');
     const skipBtn = document.getElementById('judgeSkipBtn');
+    const awardPanel = document.getElementById('awardPanel');
+    awardPanel.hidden = true;
 
     container.innerHTML = '';
     const onlineNonJudges = Object.keys(data.players || {})
@@ -1352,7 +1440,7 @@ function renderJudgeView(data) {
 
     sortedSubKeys.forEach(player => {
         const sub = submissions[player];
-        const isMyPick = (judgePicked === player);
+        const isMyPick = ((judgePicked || pendingWinner) === player);
 
         const row = document.createElement('div');
         row.className = `bg-white text-slate-900 p-3.5 rounded-xl shadow-md border-2 ${isMyPick ? 'border-emerald-500 ring-2 ring-emerald-400/50' : 'border-slate-300'} flex justify-between items-center gap-2`;
@@ -1361,8 +1449,8 @@ function renderJudgeView(data) {
         leftBox.className = "flex flex-col items-start min-w-0";
 
         const wordSpan = document.createElement('span');
-        wordSpan.className = "font-black text-base";
-        wordSpan.innerText = sub.word;
+        wordSpan.className = 'review-entry';
+        fillSentence(wordSpan, data.blackCard, sub.phrases || [sub.word]);
         leftBox.appendChild(wordSpan);
 
         row.appendChild(leftBox);
@@ -1378,13 +1466,42 @@ function renderJudgeView(data) {
             const pickBtn = document.createElement('button');
             pickBtn.type = 'button';
             pickBtn.className = "bg-emerald-600 active:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-black tracking-wide uppercase transition shadow-sm card-press shrink-0";
-            pickBtn.innerText = "Pick";
-            pickBtn.onclick = () => judgePickWinner(player);
+            pickBtn.innerText = isMyPick ? 'Selected' : 'Pick';
+            pickBtn.setAttribute('aria-pressed', String(isMyPick));
+            pickBtn.onclick = () => {
+                if (isActionBusy) return;
+                playSfxSelect();
+                pendingWinner = player;
+                pendingAward = '';
+                renderJudgeView(latestRoomData);
+                awardPanel.scrollIntoView({ block: 'nearest' });
+            };
             row.appendChild(pickBtn);
         }
 
         container.appendChild(row);
     });
+
+    if (!judgePicked && pendingWinner && submissions[pendingWinner]) {
+        awardPanel.hidden = false;
+        fillSentence(document.getElementById('chosenEntry'), data.blackCard, submissions[pendingWinner].phrases);
+        const choices = document.getElementById('awardChoices');
+        choices.replaceChildren();
+        for (const [key, [label]] of Object.entries(recognitions)) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = label;
+            button.setAttribute('aria-pressed', String(pendingAward === key));
+            button.onclick = () => {
+                pendingAward = pendingAward === key ? '' : key;
+                for (const child of choices.children) {
+                    child.setAttribute('aria-pressed', String(button === child && pendingAward === key));
+                }
+            };
+            choices.append(button);
+        }
+        document.getElementById('confirmWin').onclick = () => judgePickWinner(pendingWinner, pendingAward);
+    }
 
     if (judgePicked) {
         promptEl.innerText = `Your pick is locked! Waiting for Crowd Votes (${votesCount}/${eligibleVoters.length})...`;
@@ -1400,6 +1517,7 @@ function renderJudgeView(data) {
 window.forceJudgePhase = function() {
     changeRoom((roomData) => {
         if (!roomData || roomData.phase !== 'playing') return;
+        if (roomData.judge !== myName) return;
         roomData.phase = 'judging';
         return roomData;
     });
@@ -1432,6 +1550,7 @@ window.skipAbsentJudgeTurn = function() {
         roomData.submissions = null;
         roomData.exchanged = null;
         roomData.judgePick = null;
+        roomData.judgeAward = null;
         roomData.crowdVotes = null;
         roomData.roundResult = null;
         roomData.turnId = Date.now();
@@ -1454,14 +1573,17 @@ window.resolveWithoutJudge = function() {
     }).finally(() => { isActionBusy = false; });
 };
 
-window.judgePickWinner = function(winnerName) {
+window.judgePickWinner = function(winnerName, award = '') {
+    if (award && !Object.hasOwn(recognitions, award)) return;
     if (isActionBusy) return;
     playSfxSelect();
     isActionBusy = true;
 
     changeRoom((roomData) => {
         if (!roomData || roomData.phase !== 'judging' || roomData.judgePick) return;
-        if (!roomData.players?.[winnerName] || !roomData.submissions?.[winnerName]) return;
+        if (roomData.judge !== myName || winnerName === myName ||
+            !roomData.players?.[winnerName] || !roomData.submissions?.[winnerName]) return;
+        roomData.judgeAward = award || null;
 
         roomData.judgePick = winnerName;
         const eligible = getEligibleCrowdVoters(roomData);
@@ -1476,7 +1598,7 @@ window.finaliseJudgingNow = function() {
     if (isActionBusy) return;
     isActionBusy = true;
     changeRoom((roomData) => {
-        if (!roomData || roomData.phase !== 'judging' || !roomData.judgePick) return;
+        if (!roomData || roomData.phase !== 'judging' || roomData.judge !== myName || !roomData.judgePick) return;
         finaliseTurnResultsInData(roomData);
         return roomData;
     }).finally(() => { isActionBusy = false; });
@@ -1488,10 +1610,11 @@ window.nextTurn = function() {
 
     changeRoom((roomData) => {
         if (!roomData) return;
-        if (roomData.phase !== 'round_end' && roomData.phase !== 'judging') return;
+        const empty = roomData.phase === 'judging' && !Object.keys(roomData.submissions || {}).length;
+        if (roomData.phase !== 'round_end' && !empty) return;
+        if (roomData.judge !== myName && roomData.host !== myName && isPlayerOnline(roomData, roomData.judge)) return;
 
-        const settings = roomData.settings || { levelLimit: 'C1', rounds: 3, handSize: 5, timerEnabled: false, timerSeconds: 60 };
-        const handSize = settings.handSize || 5;
+        const settings = roomData.settings || { levelLimit: 'C1', rounds: 3, handSize: 7, timerEnabled: false, timerSeconds: 60 };
         const players = roomData.players || {};
         const submissions = roomData.submissions || {};
         const hands = roomData.hands || {};
@@ -1500,15 +1623,12 @@ window.nextTurn = function() {
             if (!Array.isArray(hands[p])) hands[p] = [];
             const hand = hands[p];
             const used = submissions[p]?.bases || [];
-            // A swapped blank returns on the next turn. Keep unplayed printed cards.
-            if (!hand.includes(WRITE_IN)) {
-                if (hand.length === handSize) roomData.deck.push(whiteCardIds.get(hand.pop()));
-                hand.push(WRITE_IN);
-            }
             // Draw both replacements before returning either played card.
             const spent = used.filter(base => base !== WRITE_IN && hand.includes(base));
             if (!spent.length) return;
-            const { drawn, remainingDeck } = drawUniqueCardsFromRoom(roomData, spent.length);
+            const { drawn, remainingDeck } = drawUniqueCardsFromRoom(
+                roomData, spent.length, hand.filter(key => !spent.includes(key)), spent
+            );
             drawn.forEach((word, i) => {
                 hand[hand.indexOf(spent[i])] = word;
                 remainingDeck.push(whiteCardIds.get(spent[i]));
@@ -1524,6 +1644,7 @@ window.nextTurn = function() {
             roomData.submissions = null;
             roomData.exchanged = null;
             roomData.judgePick = null;
+            roomData.judgeAward = null;
             roomData.crowdVotes = null;
             roomData.roundResult = null;
             return roomData;
@@ -1537,6 +1658,7 @@ window.nextTurn = function() {
         roomData.submissions = null;
         roomData.exchanged = null;
         roomData.judgePick = null;
+        roomData.judgeAward = null;
         roomData.crowdVotes = null;
         roomData.roundResult = null;
         roomData.turnId = Date.now();
@@ -1547,30 +1669,41 @@ window.nextTurn = function() {
 
 function renderLeaderboard(players) {
     const list = document.getElementById('finalLeaderboard');
-    const sorted = Object.keys(players).sort((a, b) => (players[b].score || 0) - (players[a].score || 0));
-    const medals = ['🥇', '🥈', '🥉'];
-    list.innerHTML = sorted.map((p, idx) => `
-        <li class="p-3 rounded-xl flex justify-between items-center border ${idx === 0 ? 'bg-amber-500/20 border-amber-500' : 'theme-inset'}">
-            <span class="font-bold text-sm theme-text flex items-center gap-2">
-                <span>${medals[idx] || `${idx + 1}.`}</span>
-                <span>${escHtml(p)}</span>
-            </span>
-            <span class="font-mono font-black text-emerald-500 text-sm">${Number(players[p].score) || 0} pts</span>
-        </li>
-    `).join('');
+    const score = name => Number(players[name].score) || 0;
+    const sorted = Object.keys(players).sort((a, b) => score(b) - score(a));
+    list.innerHTML = sorted.map(name => {
+        const rank = sorted.findIndex(other => score(other) === score(name)) + 1;
+        const counts = Object.entries(recognitions).flatMap(([key, [label]]) => {
+            const n = Number(players[name].awards?.[key]) || 0;
+            return n > 0 ? [label + ' × ' + n] : [];
+        });
+        return `<li class="standing ${rank === 1 ? 'top-score' : ''}">
+            <span class="rank">${rank}</span>
+            <div><b>${escHtml(name)}</b><small>${counts.join(' · ')}</small></div>
+            <strong>${score(name)} pts</strong>
+        </li>`;
+    }).join('');
+    const honours = document.getElementById('honours');
+    const results = achievements(players);
+    honours.hidden = !results.length;
+    honours.innerHTML = '<h3>Judge’s awards</h3>' + results.map(({ key, title, names, best }) =>
+        `<div class="honour"><div><b>${title}</b><small>${recognitions[key][0]} × ${best}</small></div>
+        <strong>${names.map(escHtml).join(' &amp; ')}</strong></div>`
+    ).join('');
 }
 
 window.playAgain = function() {
     changeRoom((roomData) => {
         if (!roomData) return;
         const hostOffline = !isPlayerOnline(roomData, roomData.host);
-        if (roomData.host !== myName && !hostOffline) return;
+        if (roomData.phase !== 'game_over' || (roomData.host !== myName && !hostOffline)) return;
 
         // If original host left, promote first online player
         if (hostOffline) roomData.host = myName;
 
         Object.keys(roomData.players || {}).forEach(p => {
             roomData.players[p].score = 0;
+            roomData.players[p].awards = {};
         });
         roomData.phase = 'lobby';
         roomData.hands = null;
@@ -1578,6 +1711,7 @@ window.playAgain = function() {
         roomData.submissions = null;
         roomData.exchanged = null;
         roomData.judgePick = null;
+        roomData.judgeAward = null;
         roomData.crowdVotes = null;
         roomData.roundResult = null;
         roomData.usedBlackCards = null;

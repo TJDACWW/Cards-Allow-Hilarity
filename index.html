@@ -2,10 +2,10 @@
 <html lang="en-GB" class="h-full">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Cards Allow Hilarity</title>
     <link rel="stylesheet" href="tailwind.css">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body id="bodyRoot" data-theme="slate" class="font-sans flex flex-col justify-between overflow-x-hidden">
 
@@ -16,7 +16,7 @@
     <header class="w-full max-w-md mx-auto px-3 safe-top flex justify-between items-center z-20 shrink-0 relative">
         <div class="min-w-0 pr-2">
             <h1 class="text-sm sm:text-base font-black tracking-tight theme-text flex items-center gap-1.5 truncate">
-                <span class="w-2 h-2 rounded-full animate-pulse shrink-0" style="background-color: var(--accent);"></span>
+                <span class="logo" aria-hidden="true"></span>
                 <span class="truncate">Cards Allow Hilarity</span>
             </h1>
         </div>
@@ -44,6 +44,11 @@
 
         <!-- SCREEN: LOBBY -->
         <div id="screen-lobby" class="w-full space-y-3 my-auto">
+            <div class="opening">
+                <div class="sample" aria-hidden="true"><div>Five stars for…</div><div>a rare moment of honesty</div></div>
+                <h2>Cards Allow Hilarity</h2>
+                <p>Finish the review. Win over the judge.</p>
+            </div>
             <div class="theme-panel border p-4 sm:p-5 rounded-3xl shadow-xl space-y-3.5">
                 <div>
                     <label for="playerName" class="block text-xs font-bold uppercase tracking-wider theme-muted mb-1">Your Name</label>
@@ -68,6 +73,13 @@
                 <button onclick="joinRoom()" class="w-full h-12 bg-emerald-600 active:bg-emerald-700 text-white font-extrabold rounded-xl shadow-lg transition card-press flex items-center justify-center text-sm sm:text-base">
                     Join Room
                 </button>
+                <details class="instructions">
+                    <summary>How to play</summary>
+                    <p>Two can play. With three or more, the judge gets a choice. Everyone joins with a different name.</p>
+                    <p>Pick one card per gap. Tap to preview, edit if you like, or swap up to twice per turn. Unused cards stay with you. The wording changes to fit each gap.</p>
+                    <p>The judge picks a winner for 5 points and can give one optional award. Vote for someone else’s review for the crowd prize of 3 points, or 1 each in a tie.</p>
+                    <p>Everyone judges once per round. Most points wins. Award leaders can share a title.</p>
+                </details>
             </div>
         </div>
 
@@ -101,7 +113,7 @@
 
                     <div class="flex justify-between items-center text-xs sm:text-sm">
                         <div>
-                            <p class="font-bold theme-text">Level Limit</p>
+                            <p class="font-bold theme-text">Vocabulary</p>
                             <p id="levelLimitDesc" class="text-[10px] theme-muted">Up to C1 level</p>
                         </div>
                         <button id="levelToggleBtn" onclick="toggleLevelLimit()" class="px-3.5 py-1.5 rounded-lg font-black text-xs uppercase tracking-wider border transition theme-btn-primary">
@@ -134,11 +146,11 @@
                     <div class="flex justify-between items-center text-xs sm:text-sm pt-1.5 border-t border-black/10">
                         <div>
                             <p class="font-bold theme-text">Cards in Hand</p>
-                            <p class="text-[10px] theme-muted">Min 2, max 7 cards</p>
+                            <p class="text-[10px] theme-muted">5–7 including one write-in</p>
                         </div>
                         <div class="flex items-center gap-2">
                             <button onclick="adjustSetting('handSize', -1)" class="host-ctrl hidden w-8 h-8 rounded-lg theme-panel border font-black text-base flex items-center justify-center card-press">−</button>
-                            <span id="settingHandVal" class="w-7 text-center font-mono font-black theme-accent-text text-sm">5</span>
+                            <span id="settingHandVal" class="w-7 text-center font-mono font-black theme-accent-text text-sm">7</span>
                             <button onclick="adjustSetting('handSize', 1)" class="host-ctrl hidden w-8 h-8 rounded-lg theme-panel border font-black text-base flex items-center justify-center card-press">+</button>
                         </div>
                     </div>
@@ -211,7 +223,7 @@
                     </button>
                 </div>
 
-                <div class="bg-zinc-950 border-2 border-zinc-800 p-3.5 sm:p-4 rounded-2xl shadow-2xl">
+                <div class="review-prompt bg-zinc-950 border-2 border-zinc-800 p-3.5 sm:p-4 rounded-2xl shadow-2xl">
                     <div class="flex justify-between items-center mb-1.5 gap-2 flex-wrap">
                         <div class="flex items-center gap-1.5">
                             <span class="text-[10px] uppercase font-black tracking-widest bg-zinc-800 text-zinc-200 px-2.5 py-0.5 rounded-full">Scenario</span>
@@ -224,30 +236,28 @@
             </div>
 
             <!-- PLAYER VIEW -->
-            <div id="playerView" class="hidden mt-auto pt-2 flex flex-col justify-end space-y-1.5">
+            <div id="playerView" class="hidden flex flex-col">
                 <button id="undoCardBtn" onclick="undoFirstCard()" class="hidden w-full text-center theme-accent-text text-xs font-bold py-1">↶ Change first card</button>
                 <div id="cardActionPanel">
                     <div id="noCardSelectedPrompt" class="text-center py-2.5 px-3 rounded-xl border border-dashed theme-panel">
-                        <p id="handPrompt" class="text-xs font-bold theme-muted">Tap a card in your fan below</p>
+                        <p id="handPrompt" class="text-xs font-bold theme-muted">Choose a card</p>
                     </div>
 
-                    <div id="cardSelectedControls" class="hidden theme-panel border p-2.5 rounded-2xl shadow-lg space-y-2">
-                        <div class="flex justify-between items-center px-0.5">
-                            <span class="text-xs font-bold theme-muted">Card: <strong id="selectedWordLabel" class="theme-text text-sm font-black"></strong></span>
-                            <button id="swapBtn" onclick="exchangeSelectedCard()" class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg theme-inset theme-accent-text border transition card-press">
-                                ↻ Swap Card
-                            </button>
+                    <div id="cardSelectedControls" class="hidden theme-panel border p-2.5 rounded-2xl shadow-lg">
+                        <div class="editor-heading">
+                            <label for="customAnswer" id="selectedWordLabel"></label>
+                            <button id="resetWord" onclick="restorePrinted()" hidden>Restore</button>
                         </div>
-                        <input id="customAnswer" aria-label="Write your own answer" type="text" maxlength="80" autocomplete="off" placeholder="Write your own phrase" class="hidden w-full h-11 px-3 theme-inset border theme-text rounded-xl text-base">
-                        <button id="submitCardBtn" onclick="playSelectedCard()" class="w-full h-11 theme-btn-primary font-black text-base rounded-xl shadow-md card-press transition">Submit Card</button>
+                        <textarea id="customAnswer" rows="2" maxlength="80" autocomplete="off" placeholder="Write your own phrase" class="w-full theme-inset border theme-text rounded-xl text-base"></textarea>
+                        <div class="editor-actions">
+                            <button id="swapBtn" onclick="exchangeSelectedCard()" class="theme-inset border rounded-xl"></button>
+                            <button id="submitCardBtn" onclick="playSelectedCard()" class="theme-btn-primary rounded-xl">Submit</button>
+                        </div>
                     </div>
                 </div>
 
-                <div id="handFanStage" class="w-[274px] sm:w-[298px] mx-auto relative overflow-visible select-none">
-                    <div class="absolute left-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-zinc-400/50 bg-zinc-500/20 z-50 pointer-events-none flex items-center justify-center">
-                        <div class="w-1.5 h-1.5 rounded-full bg-zinc-300"></div>
-                    </div>
-                    <div id="handFanContainer" class="relative w-full h-56"></div>
+                <div id="handFanStage">
+                    <div id="handFanContainer" role="group" aria-label="Your cards"></div>
                 </div>
 
                 <div id="submittedState" class="hidden theme-panel border p-5 rounded-2xl text-center space-y-1.5 mb-2">
@@ -265,17 +275,24 @@
                 </div>
                 <div id="crowdVoteList" class="space-y-2"></div>
                 <button id="rescueAbsentJudgeVoteBtn" onclick="resolveWithoutJudge()" class="hidden w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-black uppercase card-press shadow">
-                    Judge Left • Finalise Without Judge ➔
+                    Close voting without the judge
                 </button>
             </div>
 
             <!-- JUDGE VIEW -->
             <div id="judgeView" class="hidden my-auto py-2 space-y-2.5">
                 <div class="theme-panel border p-3 rounded-xl text-center space-y-1 shadow-sm">
-                    <p class="text-xs font-extrabold theme-accent-text uppercase tracking-wider">You are the Judge (+5 pts)</p>
+                    <p class="text-xs font-extrabold theme-accent-text uppercase tracking-wider">Choose the winner · 5 pts</p>
                     <p id="judgePromptText" class="text-[11px] theme-muted">Waiting for players to submit...</p>
                 </div>
                 <div id="submissionsContainer" class="space-y-2"></div>
+                <section id="awardPanel" hidden class="theme-panel border rounded-2xl">
+                    <p id="chosenEntry"></p>
+                    <h3>What stood out?</h3>
+                    <p class="theme-muted">Choose one award or skip it. No extra points.</p>
+                    <div id="awardChoices"></div>
+                    <button id="confirmWin" class="w-full h-12 theme-btn-primary rounded-xl">Confirm winner · 5 pts</button>
+                </section>
                 <button id="judgeForceBtn" onclick="forceJudgePhase()" class="hidden w-full py-2.5 rounded-xl theme-panel border text-xs font-bold theme-text card-press">
                     Stop Waiting &amp; Judge Submitted Cards
                 </button>
@@ -296,7 +313,7 @@
 
                 <div id="judgeResultBlock" class="space-y-1.5">
                     <p class="text-[10px] uppercase font-black tracking-widest theme-accent-text">Judge's Choice (+5 pts)</p>
-                    <div id="winningWordText" class="bg-white text-slate-900 border border-slate-300 px-5 py-2 rounded-xl inline-block shadow-md font-black text-lg"></div>
+                    <div id="winningWordText" hidden></div>
                     <p id="winningSummaryLine" class="text-sm font-bold theme-text"></p>
                 </div>
 
@@ -305,7 +322,10 @@
                     <p id="crowdResultSummary" class="text-xs font-bold theme-text"></p>
                 </div>
 
-                <p id="reviewTip" class="text-[11px] theme-muted italic">Which wording would you use in your own review?</p>
+                <details id="discussion" class="instructions">
+                    <summary>Discuss the review</summary>
+                    <p id="reviewTip"></p>
+                </details>
 
                 <button id="nextTurnBtn" onclick="nextTurn()" class="hidden w-full h-12 theme-btn-primary font-black rounded-xl shadow-lg transition card-press text-sm">
                     Pass Judge Role ➔
@@ -323,9 +343,10 @@
             <div class="theme-panel border p-5 sm:p-6 rounded-3xl shadow-2xl text-center space-y-4">
                 <div>
                     <p class="text-xs uppercase font-black tracking-widest text-amber-500 mb-1">Final Scores</p>
-                    <h2 class="text-2xl font-black theme-text">Game Complete!</h2>
+                    <h2 class="text-2xl font-black theme-text">Leaderboard</h2>
                 </div>
                 <ul id="finalLeaderboard" class="space-y-2 text-left"></ul>
+                <section id="honours" hidden></section>
                 <button id="playAgainBtn" onclick="playAgain()" class="hidden w-full h-12 theme-btn-primary font-black rounded-xl shadow-lg transition card-press">
                     Play Again (Same Room)
                 </button>
@@ -336,13 +357,13 @@
     </main>
 
     <footer class="w-full text-center safe-bottom text-[10px] font-semibold theme-muted opacity-70 shrink-0 relative z-10">
-        C1 Advanced • Review writing
+        B2 &amp; C1 · Review writing
     </footer>
 
-    <script src="cards.js"></script>
+    <script src="cards.js?v=3"></script>
     <script src="effects.js"></script>
     <script src="room-store.js"></script>
     <script src="rooms.js"></script>
-    <script src="app.js"></script>
+    <script src="app.js?v=3"></script>
 </body>
 </html>

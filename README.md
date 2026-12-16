@@ -1,6 +1,10 @@
 # Cards Allow Hilarity
 
-A multiplayer game for practising C1 Advanced review writing. There are 720 black cards across 12 themes, 2,016 printed words and phrases and a write-in card. Each theme has 30 one-gap prompts and 30 two-gap prompts.
+[Play Cards Allow Hilarity](https://tjdacww.github.io/Cards-Allow-Hilarity/)
+
+A multiplayer review-writing game for B2 and C1 classes. Students complete a review, decide what deserves to win and recognise the qualities they liked. There are 720 prompts across 12 themes, 320 printed cards with two wordings each and a reusable write-in. Each theme has 30 one-gap and 30 two-gap prompts.
+
+**Moving from the adjective edition?** Refresh the page on every device and create a fresh room. Earlier rooms use different card IDs. The new client keeps them separate. The Firebase path and record format are unchanged.
 
 ## GitHub Pages and other HTTPS static sites
 
@@ -35,19 +39,28 @@ Run `npm start` or `node server.mjs` for loopback-only play. Open the printed ad
 
 ## Play a round
 
-- The host sets the vocabulary limit, deck mode, rounds, hand size and optional timer. Each level includes the easier cards. B1 offers 216 printed choices, B2 offers 756 and C1 offers all 2,016. In voting mode, players pick from three topics and the first judge settles ties.
-- Everyone except the judge picks from their fan. One of the 2–7 cards is **✎ Write your own**. Tap it to type a phrase of up to 80 characters. Players can swap one card per turn.
-- For two gaps, fill the first, then choose a different card for the second. **Change first card** lets you revise before submitting. A partial answer stays on your device.
-- The judge awards five points. Other players can vote for someone else's entry. A crowd favourite earns three points, or one each in a tie. Use the question below the winning entry to discuss the writer’s choice.
-- The judge passes the role. One round gives each player a turn as judge. **Play Again** resets the scores in the same room.
+1. Set the vocabulary pool, rounds, hand size and optional timer. B2 gives 160 printed cards. C1 adds 160 more. The level setting controls answer vocabulary. Both levels share the review prompts. The host can mix all 12 themes or offer a vote on three. The first judge settles a tie.
+2. Everyone except the judge picks a card. You can use the words as dealt, edit them or write your own phrase of up to 80 characters. Restore returns an edit to the printed wording. You can swap two printed cards per turn. The write-in stays available.
+3. For two gaps, fill the first and then choose a different card. Change first card lets you revise before submission. The preview and drafts stay on your device until you submit. A reload loses unsubmitted edits.
+4. The judge and other players read the completed reviews. The judge picks a winner, can add one optional recognition and confirms. The choice earns five points. The other players can vote for someone else’s review. A crowd favourite earns three points, or one each in a tie. With three players and both writers voting, each writer receives the tie point.
+5. The judge passes the role. Everyone judges once per round. Open **Discuss the review** for an optional writing question. A timer only limits the writing stage.
+6. The leaderboard ranks players by score. The highest non-zero count in each award category earns a title, shared in a tie. The six categories are wit, humour, originality, eloquence, savage criticism and subtlety. Awards never change points. **Play Again** resets both points and recognitions in the same room.
+
+### How the hand works
+
+Each player has five to seven cards including a permanent write-in. A printed card is one idea with two readings. For example, “a rare moment of honesty” can become “refreshingly honest”. The wording follows the grammar of the gap. A change of topic never triggers a new deal. Only swapped or submitted cards are replaced, even if you edited the wording.
+
+The dealer keeps praise, criticism and an open interpretation available. Six- and seven-card hands also guarantee an unexpected detail. Other slots use weighted draws with a maximum of two cards of one tone. The categories describe the intended use of the printed phrase. Players can use it ironically or change its meaning. No algorithm can guarantee that every pair of phrases will sound natural or funny.
+
+The room keeps two spare cards per tone for replacements. With seven cards per hand the initial deal supports 25 players at B2 and 52 at C1. Use smaller hands for a larger group. Offline players keep their hands. A late join needs enough cards left in the relevant categories.
 
 For a writing follow-up, ask students to reuse a winning sentence structure in their own review. Have them add a detail to justify their opinion and recommend the subject to a specific reader.
 
 ## Development
 
 - `cards.js` contains 10 individual prompts per theme and 50 writing patterns with a tailored example for each theme. The 170 discussion questions cover opening hooks, specific evidence, balanced criticism, comparisons and recommendations. In mixed games, the draw favours patterns absent from the last 24 turns and deals all sentences before repeating one.
-- Use five underscores per playable gap. In `addFrame`, `{a}` and `{b}` are details supplied by the topic, such as a particular scene and its soundtrack. Only the underscores take player cards.
+- Write one or two gaps using `[idea]` for a noun phrase or `[view]` for a description. In `addFrame`, `{a}` and `{b}` are details supplied by the topic. In `addPairs` each line is `idea|view`. Keep the two wordings distinct and under the 80-character limit. The idea is the stable identity used in a hand. Keep B2 entries first so that cumulative deck indices remain stable.
 - `app.js` handles gameplay and the interface. `rooms.js` selects the backend. The classroom server marks its pages with `data-classroom`, which takes priority over HTTPS. Local file and classroom modes work without the Firebase SDK.
 - The game uses its own `cah_review_` storage keys. Saved sessions, themes and sound settings stay on the device. A browser refresh can rejoin the room.
-- Run `npm test` or `node --test` on Node.js 24 for local checks. The server test uses a temporary loopback port. Tests do not connect to a live Firebase project.
+- Run `npm test` or `node --test` on Node.js 24 for local checks. The multiplayer test starts a temporary classroom server and runs three clients with lightweight stand-ins for the DOM. Firebase tests use a simulated SDK. The tests do not contact the live database or measure visual layout.
 - The compiled stylesheet is included. When adding utility classes, rebuild it with Tailwind CSS 3.4.17 using `tailwindcss --content ./index.html,./app.js,./effects.js --minify -o tailwind.css`.

@@ -1,172 +1,173 @@
-// Each gap takes one descriptive card. The same hand works across topics.
-function reviewDeck(title, desc, prompts) {
-    return { title, desc, cards: prompts.map(([text, tip]) => ({ text, tip })) };
+// Each gap names the grammatical form to display, in order. Never use
+// a player's wording as a template. It can contain punctuation or underscores.
+function promptCard(line, tip, topic) {
+    const slots = [];
+    const text = line.replace(/\[(idea|view)\]/g, (_, form) => {
+        slots.push(form);
+        return '_____';
+    });
+    return { text, slots, tip, topic };
 }
 
 const blackCardDecks = {
-    film: reviewDeck('🎬 Film & TV', 'Films, series and plot twists', [
-        ['Who would have thought that a film about two ghosts sharing a flat could be so _____?', 'How does the opening question draw the reader in?'],
-        ['Much as I admired the cast, I found the plot _____ and the ending _____.', 'What does “Much as I admired” concede before the verdict?'],
-        ['What sets this detective series apart is how _____ it makes even the most ordinary conversation seem.', 'What scene could you use to back up “What sets this series apart”?'],
-        ['The first episode struck me as _____, whereas the finale was nothing short of _____.', 'Does “nothing short of” make the second judgement stronger?'],
-        ['Rarely has a chase scene involving a mobility scooter been quite so _____.', 'Try “A chase scene has rarely been …”. Which order sounds more dramatic?'],
-        ['If you like your comedy _____ and your villains _____, this is the film for you.', 'Which viewers would this recommendation appeal to?'],
-        ['For all the hype surrounding the special effects, the scenes I found most _____ were shot in a single room.', 'What contrast does “For all the hype” prepare us for?'],
-        ['Where the original was _____, the remake is _____, right down to the opening credits.', 'How does “Where the original was” set up the comparison?'],
-        ['It takes a director of considerable skill to make a queue for the post office look _____.', 'How does the unlikely detail support the verdict?'],
-        ['Whether you find the narrator _____ or _____ will largely depend on your tolerance for bad puns.', 'How does “will largely depend on” leave room for other tastes?']
-    ]),
-    books: reviewDeck('📚 Books', 'Novels, memoirs and unlikely heroes', [
-        ['What initially struck me as a rather _____ premise turned out to be the basis for a thoroughly _____ novel.', 'How does “turned out to be” signal a change of mind?'],
-        ['The author has a knack for making even a shopping list sound _____.', 'What does “a knack for” tell you about the author?'],
-        ['I was prepared for the ending to be _____, but nothing could have prepared me for how _____ the final paragraph was.', 'How does repeating “prepared” build emphasis?'],
-        ['Far from being a distraction, the footnotes are arguably the most _____ part of the book.', 'What does “arguably” do to the strength of the claim?'],
-        ['The novel is at its most _____ when the detective stops looking for clues and starts baking.', 'Which concrete detail gives this judgement credibility?'],
-        ['If the opening chapters seem _____, stick with it, as the second half is _____.', 'What reason does the reviewer give for persevering?'],
-        ['Few writers could make a diary kept by a houseplant quite so _____.', 'How does “Few writers could” convey praise indirectly?'],
-        ['The dialogue is _____ without ever becoming _____, a balance few novelists manage to strike.', 'Which two qualities make a convincing contrast here?'],
-        ['Readers in search of a tidy resolution may find the last chapter _____.', 'How does “may find” soften a warning to readers?'],
-        ['On the strength of the first chapter alone, I expected something _____, yet the book as a whole felt _____.', 'What kind of evidence would support the second judgement?']
-    ]),
-    food: reviewDeck('🍽️ Food & cafés', 'Meals, service and dubious desserts', [
-        ['On paper, a café run by robots sounds _____, but in practice the experience is _____.', 'What contrast is created by “on paper” and “in practice”?'],
-        ['What I found particularly _____ was the waiter’s insistence on singing the menu.', 'Why put the reaction before the explanation?'],
-        ['The setting is _____, the service is _____ and the less said about the soup, the better.', 'What judgement does the reviewer leave unsaid?'],
-        ['For a place that bills itself as a haven of tranquillity, the atmosphere was remarkably _____.', 'What expectation does “bills itself as” set up?'],
-        ['The food may be _____, but is it really _____ enough to justify a two-hour queue?', 'Would this question persuade a reader on a tight schedule?'],
-        ['I have to admit that the idea of serving pudding in a flowerpot struck me as _____.', 'What does “I have to admit” suggest about the reviewer’s expectations?'],
-        ['It was the little touches, from handwritten menus to blankets on the terrace, that made the evening _____.', 'How do the examples make the verdict more specific?'],
-        ['Those who find the main dining room _____ may well find the terrace _____.', 'Who could benefit from this comparison?'],
-        ['Were it not for the queue, I would describe the whole experience as _____.', 'Try starting with “If it weren’t for”. Which wording suits a magazine review?'],
-        ['There is a fine line between _____ and _____, and the chef’s attempt at garlic ice cream crosses it.', 'Which choice turns the second half into a punchline?']
-    ]),
-    events: reviewDeck('🎤 Live events', 'Concerts, festivals and theatre', [
-        ['Never before have I seen a one-person show quite so _____.', 'Why does “have” come before “I” after “Never before”?'],
-        ['The support act was _____, which made the headline performance seem all the more _____ by comparison.', 'How does the first act affect your expectations of the second?'],
-        ['It is to the cast’s credit that even the scene in which nobody speaks is _____.', 'What is the effect of “to the cast’s credit”?'],
-        ['At times _____ and at others _____, the show is anything but predictable.', 'Which changes of tone would justify “anything but predictable”?'],
-        ['The band sounded _____ in rehearsal yet were at their most _____ during an unexpected power cut.', 'How might the power cut have changed the performance?'],
-        ['The staging, though undeniably _____, occasionally made the action seem _____.', 'How do “undeniably” and “occasionally” qualify the verdict?'],
-        ['If the thought of audience participation strikes you as _____, steer clear of the front row.', 'Who is being warned, and how forceful is “steer clear”?'],
-        ['The first act left me cold, but the second was so _____ that I found myself on my feet.', 'Which part of the sentence shows a reaction instead of naming it?'],
-        ['What might have been _____ in a smaller venue felt decidedly _____ in a stadium.', 'How does the imagined alternative help evaluate the venue?'],
-        ['For anyone new to opera, the prospect of a four-hour performance may seem _____.', 'Write a follow-up sentence that reassures a first-time visitor.']
-    ]),
-    trips: reviewDeck('🧳 Days out', 'Museums, attractions and city breaks', [
-        ['A guided tour of a car park may sound _____, yet ours proved to be _____.', 'Which words set the expectation and which reverse it?'],
-        ['The guide has a gift for making even the history of drainage seem _____.', 'What anecdote might illustrate “a gift for”?'],
-        ['Visitors who find the main gallery _____ are likely to find the rooftop exhibition _____.', 'Which type of visitor are you advising?'],
-        ['What makes this museum so _____ is that visitors are actively encouraged to touch the exhibits.', 'How does the second half support the opinion?'],
-        ['The walk is every bit as _____ as the brochure suggests, though the journey there is _____.', 'Which part confirms the brochure’s claim and which adds a reservation?'],
-        ['I was struck by how _____ the city felt just a stone’s throw from the station.', 'What does “a stone’s throw” help readers picture?'],
-        ['The prospect of getting lost was _____ at first, but the experience turned out to be _____.', 'How has the reviewer’s attitude changed?'],
-        ['Few attractions live up to the hype, but this one really is _____.', 'What evidence would stop this from sounding like an advert?'],
-        ['For families on a tight budget, the free walking tour is easily the most _____ option in town.', 'What does “easily” add to this comparison?'],
-        ['In stark contrast to the _____ entrance hall, the gardens are _____.', 'Do your two choices justify the word “stark”?']
-    ]),
-    gadgets: reviewDeck('📱 Apps & gadgets', 'Useful tools and terrible inventions', [
-        ['Could an app that reminds you to put down your phone be any more _____?', 'Does the question sound enthusiastic or ironic?'],
-        ['At first glance the design looks _____, although a week of daily use proved it to be _____.', 'Why mention the length of the trial?'],
-        ['What I found most _____ was the watch congratulating me on a workout while I was eating crisps.', 'Which concrete detail gives the judgement a comic twist?'],
-        ['The free version is _____ in its own right, but the paid upgrade is _____.', 'What does “in its own right” acknowledge?'],
-        ['The makers claim that revising with this app is _____, a claim best taken with a pinch of salt.', 'How does the final phrase signal scepticism?'],
-        ['The tutorial manages to be both _____ and _____, no mean feat for a guide to spreadsheets.', 'Does “no mean feat” sound sincere here?'],
-        ['Students who find conventional revision guides _____ may find this alternative _____.', 'How does the sentence target a particular reader?'],
-        ['For all its clever features, the app is nowhere near as _____ as its predecessor.', 'What does “nowhere near as” suggest about the size of the difference?'],
-        ['As a study aid it is _____, but as a way of putting off actual work it is _____.', 'How does the repeated structure make the joke work?'],
-        ['If you want a gadget that makes even brushing your teeth feel _____, look no further.', 'Who might take this recommendation seriously?']
-    ]),
-    music: reviewDeck('🎧 Music', 'Albums, singles and unlikely duets', [
-        ['How often can you honestly say that the sound of a kettle boiling is _____?', 'What answer does the opening question invite?'],
-        ['The verses are _____, the chorus _____, and the less you know about the video the better.', 'What word has been left out after “chorus”, and how does that affect the rhythm?'],
-        ['I defy anyone to listen to the closing track twice without finding it _____.', 'Does “I defy anyone” sound playful or overconfident here?'],
-        ['By stripping the song back to a single voice, the singer turns something _____ into something _____.', 'What specific change explains the difference between the two judgements?'],
-        ['The album is never more _____ than when the twins abandon their perfect harmonies and start arguing.', 'Which moment would you pick to illustrate the album at its best?'],
-        ['It would be easy to dismiss the new single as _____ were the lyrics not so _____.', 'What saves the single from being dismissed?'],
-        ['Listen on headphones and the barely audible conversation in the background becomes _____.', 'How does the instruction give the reader a way to test your opinion?'],
-        ['To my ears, the original sounds _____ alongside a remix that is, by any standards, _____.', 'Which judgement is presented as personal and which as general?'],
-        ['One track in particular struck a chord with me, largely because its account of leaving home felt _____.', 'How does “largely because” justify a personal response?'],
-        ['If your idea of the perfect playlist is something _____ rather than _____, give the deluxe edition a miss.', 'What kind of listener would prefer the shorter edition?']
-    ]),
-    podcasts: reviewDeck('🎙️ Podcasts', 'Investigations, interviews and audio stories', [
-        ['It takes some doing to make a forty-minute discussion about roundabouts sound _____.', 'What does “takes some doing” imply about the presenter’s skill?'],
-        ['The presenter’s habit of interrupting guests is _____ in a debate but _____ in a personal interview.', 'Why might the same habit have a different effect in each format?'],
-        ['What stayed with me was how _____ a few seconds of silence could be.', 'How does “What stayed with me” shift the focus from summary to response?'],
-        ['The further the team dig into the mystery, the more _____ the clues become and the more _____ the official account seems.', 'How does the repeated comparative convey a developing story?'],
-        ['In a field crowded with celebrity interviews, this series stands out for making the questions themselves _____.', 'Which question would you quote to support this claim?'],
-        ['Listeners expecting something _____ may be in for a shock, as the first episode alone is _____.', 'What expectations might the publicity have created?'],
-        ['I had my doubts about an entire series devoted to a missing spoon, yet the opening instalment proved _____.', 'Where does the reviewer start to change their mind?'],
-        ['The host comes across as _____ in the studio and _____ out on the street.', 'How does “comes across as” distinguish an impression from a fact?'],
-        ['For once, the bonus episode merits a listen in its own right, if only because the outtakes are _____.', 'What does “if only because” offer the reader?'],
-        ['My advice would be to skip the _____ trailer and go straight to the first interview, which is _____.', 'Does the second judgement give listeners a reason to follow the advice?']
-    ]),
-    games: reviewDeck('🎲 Games', 'Board games, video games and friendly rivalries', [
-        ['Whoever decided to put a goose in charge of the tutorial deserves a medal for making the first five minutes _____.', 'What does the reviewer praise without using the word “good”?'],
-        ['Played alone, the campaign feels _____, but add a friend and it becomes _____.', 'What condition changes the experience for the player?'],
-        ['There is something oddly _____ about running a hotel for monsters who insist on sleeping under the beds.', 'What does “oddly” suggest about the reviewer’s own reaction?'],
-        ['A rule that looks _____ on the page turns out to be _____ once the dice start rolling.', 'When is the reviewer in a position to judge the rule fairly?'],
-        ['It says a great deal about the design that even losing can be _____.', 'How does the choice of “even” help to make the point?'],
-        ['The puzzles walk a fine line between _____ and _____, particularly once the lights go out.', 'Which of your words marks the point where a challenge stops being fun?'],
-        ['Parents wondering whether the game will keep everyone occupied may find the ten-minute time limit _____.', 'Why is a precise playing time useful to these readers?'],
-        ['For a game that prides itself on being _____, the opening level is surprisingly _____.', 'What gap does the reviewer spot between the marketing and the experience?'],
-        ['The real test of a party game is whether it still feels _____ after the novelty wears off.', 'Which personal example would show that you played it more than once?'],
-        ['Much depends on your fellow players, who can make an otherwise _____ evening utterly _____.', 'Who is responsible for the final verdict here?']
-    ]),
-    stays: reviewDeck('🛎️ Places to stay', 'Treehouses, hotels and budget escapes', [
-        ['As introductions to a luxury hotel go, being handed a torch and a map was _____.', 'What expectations does “luxury” set up for the joke?'],
-        ['The view from the balcony was _____, as was the discovery that we shared it with six goats and a remarkably _____ dog.', 'What does “as was” avoid repeating?'],
-        ['I can think of few places where waking up at five would feel quite so _____.', 'What detail would explain why an early start was worth it?'],
-        ['The cabin seemed _____ by daylight and positively _____ once the wind got up.', 'How does the change in conditions support a second impression?'],
-        ['What makes this hostel a cut above the rest is how _____ it feels for someone travelling alone.', 'What evidence could justify calling this hostel “a cut above the rest”?'],
-        ['While the rooms are a touch _____ for my taste, the shared spaces are _____.', 'How do “a touch” and “for my taste” soften the criticism?'],
-        ['Had I known how _____ the train carriage would be, I might have booked a second night.', 'What does the unreal past tell us about the length of the stay?'],
-        ['If you find the idea of sleeping under glass _____, the cheaper alternative is equally _____.', 'What would the reader still need to know about the cheaper option?'],
-        ['The owner’s knack for anticipating what guests need made an already memorable stay all the more _____.', 'Name a small favour that would bring the owner’s character to life.'],
-        ['The brochure makes the climb to the treehouse sound _____, a description I found _____ by the third ladder.', 'How does the last detail invite the reader to question the brochure?']
-    ]),
-    courses: reviewDeck('🖌️ Classes & courses', 'Lessons, workshops and new skills', [
-        ['Until last Saturday, I would never have imagined that learning to repair a bicycle could be _____.', 'Why might a sceptical reader trust a former sceptic?'],
-        ['The tutor made juggling look _____, which made my own encounter with three oranges all the more _____.', 'How does the contrast between watching and doing create humour?'],
-        ['What took me by surprise was how _____ it felt to share a first draft with complete strangers.', 'What does this reveal about the atmosphere of the workshop?'],
-        ['The pace, though _____ for an absolute beginner, struck my more experienced partner as _____.', 'How does a second perspective help readers choose the right level?'],
-        ['If the thought of speaking in public leaves you cold, you may find this tutor’s approach _____.', 'How could the next sentence reassure a nervous speaker?'],
-        ['There is no denying that the demonstrations are _____, but the individual feedback is every bit as _____.', 'What does “every bit as” add to this comparison?'],
-        ['To judge by the queue for the next session, I was by no means alone in finding the workshop _____.', 'What observation supports the claim about other people’s opinions?'],
-        ['The course promises to make grammar _____, a claim that seemed _____ until the teacher brought out a puppet theatre.', 'What event changed the reviewer’s attitude to the promise?'],
-        ['For anyone tempted to take up pottery, the chance to try the wheel before paying for a term is _____.', 'Which practical consideration matters most to a newcomer?'],
-        ['Whether you come away thinking the class was _____ or _____ may depend on how much flour you have to wash out of your hair.', 'How does the last detail qualify the verdict with humour?']
-    ]),
-    shops: reviewDeck('🛍️ Shops & services', 'Bargains, deliveries and customer care', [
-        ['There is a lot to be said for a bookshop that makes browsing feel _____.', 'How does this opening give praise a conversational tone?'],
-        ['The window display promised something _____, yet the moment I stepped inside the atmosphere felt _____.', 'What could the reviewer have seen inside to justify the shift?'],
-        ['A delivery service that asks you to collect your own parcel strikes me as _____.', 'Which words make this sound like a personal judgement?'],
-        ['Helpful though the staff were, I found the returns policy _____ and the paperwork _____.', 'What does the opening concession protect the staff from?'],
-        ['It was only when my zip broke that I realised just how _____ the repair service was.', 'Why is a problem a useful test of a service?'],
-        ['Bargain hunters may find the market _____, whereas anyone in a hurry is likely to find it _____.', 'How do the two groups of shoppers differ in what they value?'],
-        ['What really sold me on the rental scheme was how _____ it made trying a new instrument feel.', 'What does “sold me on” mean when nothing has been bought?'],
-        ['Judged purely on speed, the service was _____, but as an exercise in customer care it was _____.', 'Which criterion should carry more weight in the final verdict?'],
-        ['Few things sum up this shop better than the _____ sight of its owner gift-wrapping a single grape.', 'What does the anecdote imply about the owner?'],
-        ['If you can put up with a checkout process that feels _____, the selection on offer is _____.', 'Is the reward worth the inconvenience for your intended reader?']
-    ])
+    film: { title: '🎬 Film & TV', desc: 'Films, series and plot twists', cards: [
+        promptCard('The credits thank 400 people. Personally, I’d give the award to [idea].', 'Who might the reader expect to get the credit?', 'film'),
+        promptCard('The trailer promised [idea]. For once, the film delivered [idea].', 'Is the trailer an accurate guide?', 'film'),
+        promptCard('The director has somehow made a queue for the post office look [view].', 'What might the camera have focused on?', 'film'),
+        promptCard('Much as I admired the cast, I found the plot [view] and the ending [view].', 'What does “much as I admired” concede?', 'film'),
+        promptCard('If the sequel needs a villain, may I suggest [idea]?', 'What makes this recommendation sound playful?', 'film'),
+        promptCard('The most moving scene involves [idea], [idea] and not a single line of dialogue.', 'How could these two details tell a story?', 'film'),
+        promptCard('By the third explosion I was beginning to miss [idea].', 'What does the reviewer imply about the action?', 'film'),
+        promptCard('Where the original relied on [idea], the remake puts its faith in [idea].', 'Which version would you choose and why?', 'film'),
+        promptCard('I’m still thinking about the final shot. It was [view].', 'What could you add without giving away the ending?', 'film'),
+        promptCard('If you like your comedy [view] and your villains [view], this is the film for you.', 'Who is the film aimed at?', 'film'),
+    ] },
+    books: { title: '📚 Books', desc: 'Novels, memoirs and unlikely heroes', cards: [
+        promptCard('I knew I was going to love this novel when the first chapter ended with [idea].', 'How much of the plot would you reveal?', 'books'),
+        promptCard('The cover suggests [idea]. The first sentence suggests [idea].', 'What does the cover lead readers to expect?', 'books'),
+        promptCard('For a detective story, it spends a remarkable amount of time on [idea].', 'Does “remarkable” sound like praise?', 'books'),
+        promptCard('The dialogue is [view] without ever becoming [view], a balance few novelists manage to strike.', 'Which two qualities make a convincing contrast?', 'books'),
+        promptCard('The real hero of this memoir is [idea].', 'Whom might you normally expect the hero to be?', 'books'),
+        promptCard('It takes [idea] to get through the first chapter, but the reward is [idea].', 'Is the effort justified?', 'books'),
+        promptCard('With a title like that, the last thing I expected was [idea].', 'Suggest a title that makes the ending surprising.', 'books'),
+        promptCard('Readers hoping for [idea] should turn straight to page 92. Everyone else can look forward to [idea].', 'Who gets the better recommendation?', 'books'),
+        promptCard('The author makes even a shopping list sound [view].', 'Which detail could make your claim believable?', 'books'),
+        promptCard('The audiobook struck me as [view], largely thanks to the narrator’s fondness for [idea].', 'How does the final detail support your judgement?', 'books'),
+    ] },
+    food: { title: '🍽️ Food & cafés', desc: 'Meals, service and dubious desserts', cards: [
+        promptCard('The restaurant’s greatest achievement was making [idea] seem like a luxury.', 'Is this a compliment or a complaint?', 'food'),
+        promptCard('We ordered [idea] for two. The waiter recommended [idea] instead.', 'What do you learn about the service?', 'food'),
+        promptCard('I’d go back for [idea] alone.', 'How does “alone” strengthen the recommendation?', 'food'),
+        promptCard('The setting is [view], the service is [view] and the less said about the soup, the better.', 'What judgement is left unspoken?', 'food'),
+        promptCard('Nothing on the menu prepared us for [idea].', 'Could this work as the opening line of a positive review?', 'food'),
+        promptCard('The secret to the house special is [idea], although the chef insists it’s [idea].', 'Which version do you believe?', 'food'),
+        promptCard('As for the claim that everything is homemade, I found it [view].', 'What evidence might settle the matter?', 'food'),
+        promptCard('There’s a fine line between [idea] and [idea]. The chef crosses it at breakfast.', 'How does the short second sentence work as a punchline?', 'food'),
+        promptCard('The bill included a small charge for [idea].', 'What does “small” do to the tone here?', 'food'),
+        promptCard('Anyone who enjoys [idea] will find the open kitchen [view].', 'Which diners should book a table elsewhere?', 'food'),
+    ] },
+    events: { title: '🎤 Live events', desc: 'Concerts, festivals and theatre', cards: [
+        promptCard('Of all the things to get a standing ovation, I never expected [idea].', 'What does this imply about the rest of the show?', 'events'),
+        promptCard('The warm-up act gave us [idea]. The headline act gave us [idea].', 'How does repeating “gave us” shape the comparison?', 'events'),
+        promptCard('It says a lot about the show that the audience joined in without [idea].', 'Is the audience being praised here?', 'events'),
+        promptCard('The opening night felt [view], thanks in no small part to [idea].', 'What does “in no small part” emphasise?', 'events'),
+        promptCard('Never before have I seen a one-person show I’d describe as [view].', 'How would you rewrite the opening without inversion?', 'events'),
+        promptCard('I paid for [idea] and got a front-row seat for [idea].', 'Did the ticket represent good value?', 'events'),
+        promptCard('The organisers deserve a medal for [idea].', 'How could you make the praise unmistakably sincere?', 'events'),
+        promptCard('In rehearsal the band sounded [view]. In front of a crowd they sounded [view].', 'Which performance would you want to hear?', 'events'),
+        promptCard('For anyone nervous about audience participation, the front row is [view].', 'Does this advice reassure or warn?', 'events'),
+        promptCard('I’d happily sit through [idea] a second time for another glimpse of [idea].', 'What was worth waiting for?', 'events'),
+    ] },
+    trips: { title: '🧳 Days out', desc: 'Museums, attractions and city breaks', cards: [
+        promptCard('If you only have an hour in town, spend it in search of [idea].', 'Who would find this advice useful?', 'trips'),
+        promptCard('The brochure promised [idea]. Our guide had other ideas, starting with [idea].', 'How did the guide change the day?', 'trips'),
+        promptCard('I can now say with some confidence that a guided tour of a car park is [view].', 'How does the formal tone affect the joke?', 'trips'),
+        promptCard('The free tour includes [idea]. For another ten pounds they’ll throw in [idea].', 'Would you pay for the extra?', 'trips'),
+        promptCard('The one thing missing from the museum’s collection is [idea].', 'What would your addition tell visitors?', 'trips'),
+        promptCard('On the map, the route looked [view]. On foot, it proved [view].', 'Why compare two different perspectives?', 'trips'),
+        promptCard('The city is at its best when you make time for [idea].', 'What should a visitor leave out to make time for this?', 'trips'),
+        promptCard('A day out with [idea] is one thing. A whole weekend with [idea] is quite another.', 'What objection is the writer hinting at?', 'trips'),
+        promptCard('For anyone travelling on a tight budget, the visitor pass is [view].', 'Which price would help readers judge the value?', 'trips'),
+        promptCard('We set off in search of [idea]. What really put this town on the map for us was [idea].', 'What made the detour memorable?', 'trips'),
+    ] },
+    gadgets: { title: '📱 Apps & gadgets', desc: 'Useful tools and terrible inventions', cards: [
+        promptCard('The latest update finally lets me switch off [idea].', 'What did the earlier version get wrong?', 'gadgets'),
+        promptCard('The free version offers [idea]. A monthly subscription removes [idea].', 'Does the upgrade sound worthwhile?', 'gadgets'),
+        promptCard('The app claims to save an hour a day. I spent mine dealing with [idea].', 'What is implied about the time saved?', 'gadgets'),
+        promptCard('As a study aid it is [view], but as a way of putting off actual work it is [view].', 'How does the repeated structure make the joke work?', 'gadgets'),
+        promptCard('The developers seem particularly proud of [idea].', 'How much does the reviewer share their enthusiasm?', 'gadgets'),
+        promptCard('Apparently all it takes to unlock the phone is [idea] followed by [idea].', 'What does “apparently” suggest about the test?', 'gadgets'),
+        promptCard('The watch gave me a medal for [idea].', 'What does this tell us about the watch?', 'gadgets'),
+        promptCard('At first the voice assistant seemed [view]. Then it developed a taste for [idea].', 'How does the second sentence change the first?', 'gadgets'),
+        promptCard('Whoever designed the help page deserves [idea].', 'What would justify your verdict?', 'gadgets'),
+        promptCard('For the price of [idea], you get an app that makes even the simplest task feel [view].', 'What comparison best conveys value for money?', 'gadgets'),
+    ] },
+    music: { title: '🎧 Music', desc: 'Albums, singles and unlikely duets', cards: [
+        promptCard('Only this band could turn [idea] into a love song.', 'Does “only” express admiration or disbelief?', 'music'),
+        promptCard('The album opens with [idea] and closes with what sounds suspiciously like [idea].', 'How does “suspiciously” affect your reading?', 'music'),
+        promptCard('The sound I keep coming back for is [idea].', 'How could you describe that sound to someone who hasn’t heard it?', 'music'),
+        promptCard('The original sounds [view]. Stripped back to a single voice, the same song sounds [view].', 'What changed between the two recordings?', 'music'),
+        promptCard('If there’s one thing this album could do with more of, it’s [idea].', 'How would you make this criticism more direct?', 'music'),
+        promptCard('The lyrics promise [idea], while the music suggests [idea].', 'Does this tension make the song more interesting?', 'music'),
+        promptCard('The last track made the train journey home feel [view].', 'How does a personal memory strengthen a review?', 'music'),
+        promptCard('The chorus is [view], although the video is best described as a tribute to [idea].', 'Which part of the release will people remember?', 'music'),
+        promptCard('This is the ideal soundtrack for [idea].', 'What would the listener be doing?', 'music'),
+        promptCard('For the full effect, listen once with [idea] and once without [idea].', 'Which difference should the listener notice?', 'music'),
+    ] },
+    podcasts: { title: '🎙️ Podcasts', desc: 'Investigations, interviews and audio stories', cards: [
+        promptCard('I came for the interviews. I stayed for [idea].', 'Why use two short sentences here?', 'podcasts'),
+        promptCard('The host promised an investigation into [idea]. The trail led straight to [idea].', 'How can you make this sound intriguing without revealing too much?', 'podcasts'),
+        promptCard('It takes some doing to make a forty-minute discussion about roundabouts sound [view].', 'Is the phrase “takes some doing” a compliment here?', 'podcasts'),
+        promptCard('The presenter’s habit of interrupting guests is [view] in a debate but [view] in a personal interview.', 'Why does the format make a difference?', 'podcasts'),
+        promptCard('The most honest answer in the series came after [idea].', 'What does this suggest about the interviewer?', 'podcasts'),
+        promptCard('One guest blamed [idea]. The other gave full credit to [idea].', 'Whose account would you trust?', 'podcasts'),
+        promptCard('I’d recommend the bonus episode for its surprisingly frank account of [idea].', 'What does “frank” promise the listener?', 'podcasts'),
+        promptCard('On paper the format sounds [view]. In practice, each episode feels like [idea].', 'Does the comparison make you more likely to listen?', 'podcasts'),
+        promptCard('The best reason to listen with headphones is [idea].', 'What sound would you use as evidence?', 'podcasts'),
+        promptCard('Listeners in search of [idea] may find the final episode [view].', 'Who might prefer a different episode?', 'podcasts'),
+    ] },
+    games: { title: '🎲 Games', desc: 'Board games, video games and friendly rivalries', cards: [
+        promptCard('You can learn the rules in a minute. Winning requires [idea].', 'What is the difference between learning and mastering this game?', 'games'),
+        promptCard('The box promises [idea] for the whole family. We’re still recovering from [idea].', 'How does “recovering” change the tone?', 'games'),
+        promptCard('My winning strategy, if you can call it that, involved [idea].', 'Why question your own choice of word?', 'games'),
+        promptCard('Played alone, the campaign feels [view], but add a friend and it becomes [view].', 'What condition changes the experience?', 'games'),
+        promptCard('The only thing standing between me and victory was [idea].', 'How might this sentence excuse a defeat?', 'games'),
+        promptCard('The designers reward [idea] and punish [idea]. I suspect they’ve got it the wrong way round.', 'What rule would you change?', 'games'),
+        promptCard('It says a great deal about the design that even losing can be [view].', 'How does “even” help to make the point?', 'games'),
+        promptCard('An evening that began with [idea] ended in a heated debate about [idea].', 'Does the argument sound like part of the fun?', 'games'),
+        promptCard('For a game with no instructions, the first level is [view].', 'How might a beginner respond differently?', 'games'),
+        promptCard('Anyone who enjoys [idea] will love the final round, provided they can cope with [idea].', 'How does the condition qualify your advice?', 'games'),
+    ] },
+    stays: { title: '🛎️ Places to stay', desc: 'Treehouses, hotels and budget escapes', cards: [
+        promptCard('We were promised a room with a view. Nobody mentioned the view of [idea].', 'What makes the second sentence effective?', 'stays'),
+        promptCard('The price includes [idea]. For [idea], you’ll need to ask at reception.', 'Does the second detail add value?', 'stays'),
+        promptCard('Of all the things I’ve found on a hotel pillow, my favourite is still [idea].', 'What expectation does the pillow create?', 'stays'),
+        promptCard('The cabin seemed [view] by daylight and [view] once the wind got up.', 'Which change of conditions matters here?', 'stays'),
+        promptCard('The owners have a remarkable talent for turning a minor inconvenience into [idea].', 'Is the problem solved or made worse?', 'stays'),
+        promptCard('I’d trade [idea] for [idea] any day, especially before breakfast.', 'What matters most to this guest?', 'stays'),
+        promptCard('My idea of a romantic weekend had never included [idea].', 'What does “had never” imply about the stay?', 'stays'),
+        promptCard('The website described the room as [view]. In the visitors’ book, someone had written “a fine example of [idea]”.', 'Which source would you trust?', 'stays'),
+        promptCard('I’d book another night just for [idea].', 'What does “just” add to this verdict?', 'stays'),
+        promptCard('If you can sleep through [idea], you’ll find this place [view].', 'Who might be better off elsewhere?', 'stays'),
+    ] },
+    courses: { title: '🖌️ Classes & courses', desc: 'Lessons, workshops and new skills', cards: [
+        promptCard('The course promised to change my life. It started with [idea].', 'Does the first lesson live up to the promise?', 'courses'),
+        promptCard('I signed up for [idea]. According to my certificate, I’m now qualified to deal with [idea].', 'What did the course actually teach?', 'courses'),
+        promptCard('The tutor’s response to my first attempt was [view].', 'What could the tutor have said?', 'courses'),
+        promptCard('By lesson three we had mastered [idea] but were still struggling with [idea].', 'What does the contrast suggest about the pace?', 'courses'),
+        promptCard('The most useful lesson wasn’t on the programme. It involved [idea].', 'How could you turn this into practical advice?', 'courses'),
+        promptCard('The tutor made juggling look [view], which made my own encounter with three oranges seem [view].', 'How does the contrast between watching and doing create humour?', 'courses'),
+        promptCard('Beginners will be pleased to hear that the only requirement is [idea].', 'Would this really reassure a beginner?', 'courses'),
+        promptCard('The pace struck me as [view], although my more experienced partner found it [view].', 'Why mention a second learner’s opinion?', 'courses'),
+        promptCard('If I’d known the final task involved [idea], I’d have brought a friend.', 'What is left for the reader to imagine?', 'courses'),
+        promptCard('You can learn [idea] from a book. For [idea], you need this teacher.', 'Which advantage justifies paying for lessons?', 'courses'),
+    ] },
+    shops: { title: '🛍️ Shops & services', desc: 'Bargains, deliveries and customer care', cards: [
+        promptCard('I only went in for a notebook. I left with [idea].', 'What does this suggest about the shop?', 'shops'),
+        promptCard('The shop window promised [idea]. The small print promised [idea].', 'Which detail would affect your decision to buy?', 'shops'),
+        promptCard('The best thing about the returns policy is [idea].', 'How could this sound like faint praise?', 'shops'),
+        promptCard('Judged purely on speed, the service was [view]. As an exercise in customer care it was [view].', 'Which criterion matters more to you?', 'shops'),
+        promptCard('Our parcel arrived a day early, accompanied by [idea].', 'How does the extra detail affect your impression?', 'shops'),
+        promptCard('Apparently the price of [idea] includes a lifetime supply of [idea].', 'Would you take up this offer?', 'shops'),
+        promptCard('I never expected a trip to the checkout to feel [view].', 'What might have happened at the till?', 'shops'),
+        promptCard('Bargain hunters may find the market [view], whereas anyone in a hurry is likely to find it [view].', 'How do the two groups of shoppers differ?', 'shops'),
+        promptCard('For a shop that claims to sell everything, it’s surprisingly short of [idea].', 'How does the claim set up the criticism?', 'shops'),
+        promptCard('What the shop lacks in [idea] it more than makes up for in [idea].', 'Is the compensation enough for you?', 'shops'),
+    ] },
 };
 
-/*
- * Each pattern pairs a specific scene with a writing question. Each theme
- * gets one version of the pattern. Only the five-underscore gaps are played.
- */
+// Each shared review pattern has a distinct scene for every theme.
 function addFrame(sentence, tip, scenes) {
     for (const [topic, scene] of Object.entries(scenes)) {
         const [a, b] = Array.isArray(scene) ? scene : [scene];
         const text = sentence.replace('{a}', a).replace('{b}', b);
-        blackCardDecks[topic].cards.push({ text, tip });
+        blackCardDecks[topic].cards.push(promptCard(text, tip, topic));
     }
 }
 
-// Hooks and first impressions
-
 addFrame(
-    'I went in expecting very little, so how did {a} end up being _____?',
-    'What makes the change of heart worth reading about?',
+    'I went in expecting very little from {a}. I certainly wasn’t expecting [idea].',
+    'Which detail could you add to show how your expectations changed?',
     {
         film: 'a documentary about lost umbrellas',
         books: 'a memoir told through receipts',
@@ -184,8 +185,8 @@ addFrame(
 );
 
 addFrame(
-    'It takes a certain amount of nerve to {a}, but the result is _____.',
-    'Does your choice make the risk sound worthwhile?',
+    'It takes a certain amount of nerve to {a}. The result is [view].',
+    'Does the second sentence turn the first into praise or criticism?',
     {
         film: 'open a thriller with twelve minutes of knitting',
         books: 'give the family hamster the final chapter',
@@ -203,8 +204,8 @@ addFrame(
 );
 
 addFrame(
-    'On the face of it, {a} sounds _____, yet {b} makes the whole idea seem _____.',
-    'What does the second detail reveal that the first impression misses?',
+    'On the face of it, {a} sounds [view], yet {b} makes the whole idea seem [view].',
+    'What does “on the face of it” suggest about first impressions?',
     {
         film: ['a musical set in a library', 'the whispered opening number'],
         books: ['a novel with no letter “e”', 'the narrator’s obsession with spelling'],
@@ -222,8 +223,8 @@ addFrame(
 );
 
 addFrame(
-    'You know you’re in for something _____ when {a}.',
-    'What clues does the opening incident give about the rest of the experience?',
+    'When {a}, you know you’re in for [idea].',
+    'How would you make this opening sound like a warning?',
     {
         film: 'the opening credits list a pigeon as executive producer',
         books: 'the dedication asks the reader for an alibi',
@@ -241,8 +242,8 @@ addFrame(
 );
 
 addFrame(
-    'Given {a}, I had braced myself for something _____, only to find the experience _____.',
-    'How does “only to find” signal an unexpected outcome?',
+    'Given {a}, I had braced myself for [idea]. What I got instead was [idea].',
+    'What expectation does “braced myself” create?',
     {
         film: 'the three-hour running time',
         books: 'the family tree spread over four pages',
@@ -260,8 +261,8 @@ addFrame(
 );
 
 addFrame(
-    'If ever there was a test of whether {a} could be _____, this was it.',
-    'How would you answer the implied question in the very next sentence?',
+    'The secret ingredient in {a} turns out to be [idea].',
+    'What would persuade a reader that this really mattered?',
     {
         film: 'a sequel without its original cast',
         books: 'a biography of someone who never left home',
@@ -279,8 +280,8 @@ addFrame(
 );
 
 addFrame(
-    'There’s a world of difference between making {a} look _____ and making it feel _____.',
-    'Which word describes surface appeal and which describes the actual experience?',
+    'I thought {a} called for [idea]. Apparently it called for [idea].',
+    'Try reading “apparently” sincerely and then sarcastically. What changes?',
     {
         film: 'a journey through space',
         books: 'life in a medieval village',
@@ -298,8 +299,8 @@ addFrame(
 );
 
 addFrame(
-    'I can see why {a} might find {b} _____, although to me it felt _____.',
-    'How does acknowledging another audience make the verdict sound fairer?',
+    'I can see why {a} might find {b} [view], although to me it felt [view].',
+    'How does allowing for a second opinion help the reader decide?',
     {
         film: ['fans of the original', 'the new voice cast'],
         books: ['regular readers of the series', 'the return of a minor character'],
@@ -316,11 +317,9 @@ addFrame(
     }
 );
 
-// Concrete evidence and details
-
 addFrame(
-    'What makes {a} feel so _____ is {b}.',
-    'Which specific detail earns the adjective you chose?',
+    'Look closely at {a}. For me, {b} brings to mind [idea].',
+    'Which detail would you ask readers to look for?',
     {
         film: ['the final shot', 'the empty chair in the foreground'],
         books: ['the prose', 'the absence of punctuation'],
@@ -338,8 +337,8 @@ addFrame(
 );
 
 addFrame(
-    'Take {a}, for instance, which starts off _____ and grows increasingly _____.',
-    'Why might a reviewer move from a broad claim to a single example?',
+    'Take {a}, for instance. It begins with [idea] and ends with [idea].',
+    'Would reversing the order change your verdict?',
     {
         film: 'the dinner scene',
         books: 'the chapter on the expedition',
@@ -357,8 +356,8 @@ addFrame(
 );
 
 addFrame(
-    'Even {a} seems _____ once {b}.',
-    'What later discovery changes the meaning of an earlier detail?',
+    'Even {a} seems [view] once {b}.',
+    'Why might the reviewer have chosen the word “even”?',
     {
         film: ['a glimpse of a red scarf', 'we learn who knitted it'],
         books: ['the title of the first chapter', 'the narrator’s identity is revealed'],
@@ -376,8 +375,8 @@ addFrame(
 );
 
 addFrame(
-    'It’s one thing to describe {a} as _____ and quite another to explain why it feels so _____.',
-    'Give an example that would turn this judgement into an explanation.',
+    'I’d describe {a} as [view]. My friend’s exact words were “a fine example of [idea]”.',
+    'Whose judgement sounds more enthusiastic?',
     {
         film: 'the unlikely friendship at the heart of the film',
         books: 'the narrator’s account of the storm',
@@ -395,8 +394,8 @@ addFrame(
 );
 
 addFrame(
-    'A case in point is {a}, where {b} makes the experience _____.',
-    'What general claim could “a case in point” be illustrating?',
+    'A case in point is {a}, where {b} makes the experience [view].',
+    'What claim might come just before “a case in point”?',
     {
         film: ['the wedding sequence', 'the lack of music'],
         books: ['the final diary entry', 'a sudden switch to the present tense'],
@@ -414,8 +413,8 @@ addFrame(
 );
 
 addFrame(
-    'It is {a} that makes {b} seem _____ rather than _____.',
-    'Read the sentence without “It is … that”. What gets less emphasis?',
+    'Thanks to {a}, {b} turns from [idea] into [idea].',
+    'Which part of this sentence gives credit and which shows the result?',
     {
         film: ['the actor’s perfect timing', 'a familiar joke'],
         books: ['a scattering of spelling mistakes', 'the child’s letter'],
@@ -433,8 +432,8 @@ addFrame(
 );
 
 addFrame(
-    'There are moments of genuine brilliance, most notably when {a}, with _____ results.',
-    'How does “most notably” guide the reader towards the strongest evidence?',
+    'There’s a moment when {a}. All that’s missing is [idea].',
+    'Would this addition improve the experience or spoil it?',
     {
         film: 'a routine weather forecast turns into a confession',
         books: 'the same argument is retold by the family dog',
@@ -452,8 +451,8 @@ addFrame(
 );
 
 addFrame(
-    'For sheer impact, {a} is _____, but it’s {b} that I found _____.',
-    'Which detail is likely to stay with the reviewer longest?',
+    'I expected {a} to be [view], but it was {b} that I found [view].',
+    'Why put “it was” before the second detail?',
     {
         film: ['the avalanche', 'the silence afterwards'],
         books: ['the opening line', 'the final handwritten note'],
@@ -470,11 +469,9 @@ addFrame(
     }
 );
 
-// Concessions and criticism
-
 addFrame(
-    'With the possible exception of {a}, I found the whole thing _____.',
-    'Does naming one exception make the verdict more convincing?',
+    'With the possible exception of {a}, the whole thing reminded me of [idea].',
+    'What does the exception tell the reader?',
     {
         film: 'the rather long dream sequence',
         books: 'the appendix on family finances',
@@ -492,8 +489,8 @@ addFrame(
 );
 
 addFrame(
-    'I would have been tempted to call {a} _____ had it not been for {b}.',
-    'Which single reservation stops the reviewer making a stronger claim?',
+    'I would have been tempted to call {a} [view] had it not been for {b}.',
+    'How would you express this reservation using “if”?',
     {
         film: ['the film', 'the last-minute change of tone'],
         books: ['the collection', 'the inclusion of three unfinished stories'],
@@ -511,8 +508,8 @@ addFrame(
 );
 
 addFrame(
-    'Admittedly, {a} is _____, but that hardly excuses {b} being _____.',
-    'How much sympathy does “hardly excuses” leave for the first point?',
+    'Admittedly, {a} is [view], but that hardly excuses {b} being [view].',
+    'Which half of this sentence carries more weight?',
     {
         film: ['the animation', 'the dialogue'],
         books: ['the historical research', 'the central character'],
@@ -530,8 +527,8 @@ addFrame(
 );
 
 addFrame(
-    'I wouldn’t go so far as to call {a} _____, although I can see why others might.',
-    'Make the verdict firmer by removing the polite qualification.',
+    'The publicity for {a} makes no mention of [idea].',
+    'What does this omission suggest about the publicity?',
     {
         film: 'the director’s first attempt at comedy',
         books: 'the novelist’s treatment of grief',
@@ -549,8 +546,8 @@ addFrame(
 );
 
 addFrame(
-    'For all that {a} looks _____, I found it _____ to {b}.',
-    'What does the reviewer learn by trying something out?',
+    'For all that {a} looks [view], it takes [idea] to {b}.',
+    'Does the second half contradict the first impression?',
     {
         film: ['the director’s cut', 'sit through a fourth ending'],
         books: ['the illustrated edition', 'follow the story across the folds'],
@@ -568,8 +565,8 @@ addFrame(
 );
 
 addFrame(
-    '{a} is by turns _____ and _____, sometimes within the space of {b}.',
-    'What effect does the short time span have on this assessment?',
+    '{a} is by turns [view] and [view], sometimes within the space of {b}.',
+    'How does “by turns” differ from “both”?',
     {
         film: ['The relationship between the leads', 'a single glance'],
         books: ['The narrator’s voice', 'a single paragraph'],
@@ -587,8 +584,8 @@ addFrame(
 );
 
 addFrame(
-    'What might, in less capable hands, have seemed _____ works remarkably well here thanks to {a}.',
-    'How does the phrase between the commas give credit to the people involved?',
+    'I’d happily put up with [idea] for the sake of {a}.',
+    'What does this trade-off tell us about the reviewer?',
     {
         film: 'the chemistry between the two leads',
         books: 'a translator with a fine ear for slang',
@@ -606,8 +603,8 @@ addFrame(
 );
 
 addFrame(
-    'I could have done without {a}, which I found _____ even by the standards of {b}.',
-    'How does “could have done without” express a reservation?',
+    'I could have done without {a}. Even by the standards of {b}, it felt [view].',
+    'How direct is “I could have done without” as criticism?',
     {
         film: ['the slow-motion farewell', 'a romantic comedy'],
         books: ['the glossary of invented vegetables', 'a fantasy novel'],
@@ -625,8 +622,8 @@ addFrame(
 );
 
 addFrame(
-    'To give credit where it’s due, {a} is _____, even if {b} remains _____.',
-    'Which half of the sentence would you expect to follow a critical paragraph?',
+    'To give credit where it’s due, {a} is [view], even if {b} remains [view].',
+    'What is the writer conceding here?',
     {
         film: ['the plot twist', 'the motive behind it'],
         books: ['the new translation', 'the ending'],
@@ -644,8 +641,8 @@ addFrame(
 );
 
 addFrame(
-    'What one person might consider _____, another could easily find _____, especially {a}.',
-    'How could you make “one person” more specific for your target audience?',
+    'What one person might call [idea], another might call [idea], especially {a}.',
+    'How can two reviewers draw opposite conclusions from the same detail?',
     {
         film: 'in a film promoted as suitable for the whole family',
         books: 'in a novel aimed at reluctant readers',
@@ -662,11 +659,9 @@ addFrame(
     }
 );
 
-// Comparisons and changes of view
-
 addFrame(
-    'For me, {a} tipped the balance in favour of {b}, which felt _____ throughout.',
-    'What other factor could reasonably have tipped the balance the other way?',
+    'For me, {a} tipped the balance in favour of {b}. It was a victory for [idea].',
+    'What other factor could have tipped the balance?',
     {
         film: ['the more convincing dialogue', 'the subtitled version'],
         books: ['the quality of the illustrations', 'the hardback'],
@@ -684,8 +679,8 @@ addFrame(
 );
 
 addFrame(
-    '{a} has the edge over {b} in one respect at least, since it manages to be _____ without being _____.',
-    'How does “in one respect at least” limit the scope of the comparison?',
+    '{a} has the edge over {b}. It offers [idea] without the risk of [idea].',
+    'What sort of reader would appreciate this advantage?',
     {
         film: ['The pilot', 'the rest of the series'],
         books: ['The graphic adaptation', 'the original novel'],
@@ -703,8 +698,8 @@ addFrame(
 );
 
 addFrame(
-    'Just as {a} can be _____, so too can {b}.',
-    'What does the analogy tell the reader that a plain description would leave out?',
+    'What do {a} and {b} have in common? My answer would be [idea].',
+    'How does a question make an unlikely comparison work?',
     {
         film: ['a faded family photograph', 'this grainy home movie'],
         books: ['a conversation overheard on a train', 'this collection of letters'],
@@ -722,8 +717,8 @@ addFrame(
 );
 
 addFrame(
-    'I came away with the distinct impression that {a} mattered more than {b}, which I found _____.',
-    'How does “the distinct impression” signal confidence without claiming proof?',
+    'I came away with the distinct impression that {a} mattered more than {b}, which I found [view].',
+    'What evidence would turn an impression into a convincing argument?',
     {
         film: ['looking impressive', 'telling a coherent story'],
         books: ['sounding clever', 'creating believable characters'],
@@ -741,8 +736,8 @@ addFrame(
 );
 
 addFrame(
-    'Compared with {a}, {b} feels less _____ but considerably more _____.',
-    'Which of these qualities matters more to the reader you have in mind?',
+    'Compared with {a}, {b} feels [view]. Put that down to [idea].',
+    'Is the second sentence an explanation or an excuse?',
     {
         film: ['the explosive opening', 'the last half-hour'],
         books: ['the author’s adult fiction', 'her first novel for teenagers'],
@@ -760,8 +755,8 @@ addFrame(
 );
 
 addFrame(
-    'There is little to choose between the two until {a}, at which point one seems _____ and the other _____.',
-    'Name both alternatives in a sentence that could come immediately before this one.',
+    'There’s little to choose between the two until {a}. Then one seems [view] and the other [view].',
+    'What specific test makes this comparison useful?',
     {
         film: 'you see how each director handles the same scene',
         books: 'you hear the two narrators attempt the local accent',
@@ -779,8 +774,8 @@ addFrame(
 );
 
 addFrame(
-    'Nothing quite prepared me for how _____ {a} would be, especially {b}.',
-    'Which of the two details narrows the focus of the judgement?',
+    'If you want a taste of [idea], try {a}, especially {b}.',
+    'Who would act on this advice?',
     {
         film: ['the film’s soundtrack', 'the lullaby in the lift'],
         books: ['the illustrations', 'the fold-out map of the mind'],
@@ -798,8 +793,8 @@ addFrame(
 );
 
 addFrame(
-    'At first, this exercise in {a} seems _____, but it gradually turns into something far more _____.',
-    'How does “gradually” change the pace of this miniature account?',
+    'At first, this exercise in {a} seems [view]. Give it time and you’ll discover [idea].',
+    'Does the second sentence reward the reader’s patience?',
     {
         film: 'visual storytelling',
         books: 'historical reconstruction',
@@ -817,8 +812,8 @@ addFrame(
 );
 
 addFrame(
-    'What a pity, then, that {a} should be so _____.',
-    'What praise would make sense immediately before the word “then”?',
+    'What a pity, then, that {a} should remind me of [idea].',
+    'What praise could come just before “then”?',
     {
         film: 'the villain’s long-awaited entrance',
         books: 'the explanation of the central mystery',
@@ -836,8 +831,8 @@ addFrame(
 );
 
 addFrame(
-    'One minute {a} seems _____ and the next it feels _____, and therein lies much of the appeal.',
-    'Does the sudden change account for the appeal or undermine it?',
+    'One minute {a} seems [view] and the next it feels [view]. That’s half the appeal.',
+    'How could a sudden change be a selling point?',
     {
         film: 'the deserted seaside town',
         books: 'the world seen through the child’s eyes',
@@ -855,8 +850,8 @@ addFrame(
 );
 
 addFrame(
-    'Had {a} been even half as _____ as {b}, I’d have been singing its praises.',
-    'Which part actually earns the praise in this conditional sentence?',
+    'I expected to remember {a}. Instead, I remember {b}, largely because of [idea].',
+    'What example would make this distinction clearer?',
     {
         film: ['the sequel', 'its trailer'],
         books: ['the story', 'its opening sentence'],
@@ -874,8 +869,8 @@ addFrame(
 );
 
 addFrame(
-    'If {a} seems _____ at first, give it {b} and see whether it still strikes you as _____.',
-    'How long is the reader being asked to reserve judgement?',
+    'If {a} strikes you as [view], give it {b}. You may well find it [view].',
+    'How does “may well” affect the strength of the advice?',
     {
         film: ['the film’s unusual visual style', 'ten minutes'],
         books: ['the narrator’s voice', 'a chapter'],
@@ -893,8 +888,8 @@ addFrame(
 );
 
 addFrame(
-    'I’d happily {a} all over again, if only for the chance to see whether {b} still seemed _____.',
-    'How strongly does the promise of a repeat visit or experience recommend it?',
+    'I’d happily {a} again, if only to see whether {b} still seemed [view].',
+    'How much of a recommendation is “if only to see”?',
     {
         film: ['sit through the trilogy', 'the very first scene'],
         books: ['read the series', 'the detective’s first mistake'],
@@ -912,8 +907,8 @@ addFrame(
 );
 
 addFrame(
-    'Some will find {a} _____, others _____, but few are likely to forget {b}.',
-    'Which point does the reviewer expect both sides to agree on?',
+    'Some will find {a} [view], others [view], but few are likely to forget {b}.',
+    'Where does the reviewer expect readers to agree?',
     {
         film: ['the director’s humour', 'the job interview in a canoe'],
         books: ['the author’s use of dialect', 'the grandmother’s last words'],
@@ -930,11 +925,9 @@ addFrame(
     }
 );
 
-// Audience and recommendations
-
 addFrame(
-    'Anyone on the lookout for something _____ would do well to {a}.',
-    'How does “would do well to” differ in tone from a direct command?',
+    'Anyone with a weakness for [idea] would do well to {a}.',
+    'How does “a weakness for” establish a connection with the reader?',
     {
         film: 'catch the late screening before it leaves the cinema',
         books: 'borrow this slim volume from the library',
@@ -952,8 +945,8 @@ addFrame(
 );
 
 addFrame(
-    'As long as you don’t mind {a}, you’ll find {b} _____ enough to warrant a second look.',
-    'Which objection does the reviewer anticipate before making a recommendation?',
+    'As long as you don’t mind {a}, I’d recommend {b} to anyone in search of [idea].',
+    'Which readers have been warned away?',
     {
         film: ['reading subtitles', 'this small-budget thriller'],
         books: ['keeping track of three different timelines', 'this debut novel'],
@@ -971,8 +964,8 @@ addFrame(
 );
 
 addFrame(
-    '{a} alone makes this worth {b}, provided you enjoy something a little _____.',
-    'Would moving “provided” to the start change the emphasis of the advice?',
+    '{a} alone makes this worth {b}, particularly if you appreciate [idea].',
+    'Which single detail is doing most of the persuading?',
     {
         film: ['The rooftop chase', 'seeing on the big screen'],
         books: ['The chapter on imaginary friends', 'reading'],
@@ -990,8 +983,8 @@ addFrame(
 );
 
 addFrame(
-    'For {a}, the appeal is obvious, but those looking for something _____ might be better off {b}.',
-    'Which alternative makes the warning genuinely useful?',
+    'For {a}, the appeal is obvious, but those looking for [idea] might be better off {b}.',
+    'Why offer readers an alternative?',
     {
         film: ['fans of slow-burning dramas', 'choosing the action film next door'],
         books: ['readers who love historical detail', 'starting with the author’s short stories'],
@@ -1009,8 +1002,8 @@ addFrame(
 );
 
 addFrame(
-    'It’s a measure of how _____ {a} is that {b}.',
-    'Does the reaction in the second half support or contradict your choice?',
+    'I can only describe {a} as [view]. To give you some idea, {b}.',
+    'Does the example back up the description or make it sound ironic?',
     {
         film: ['the final twist', 'the entire row behind me gasped'],
         books: ['the story', 'I read straight through my lunch break'],
@@ -1028,8 +1021,8 @@ addFrame(
 );
 
 addFrame(
-    'I went looking for something _____ and came away with something altogether more _____, thanks in large part to {a}.',
-    'Where does the sentence give a reason for the unexpected verdict?',
+    'I went looking for [idea] and came away with [idea], thanks in large part to {a}.',
+    'Does “thanks” sound sincere in this context?',
     {
         film: 'a superb performance from the youngest member of the cast',
         books: 'a subplot about two rival chess clubs',
@@ -1047,8 +1040,8 @@ addFrame(
 );
 
 addFrame(
-    '{a} is _____ enough to {b}, yet never so _____ that it outstays its welcome.',
-    'What limits does the “enough to … yet never so …” structure set?',
+    '{a} aims to {b}. Whether you see that as [idea] or [idea] is up to you.',
+    'How might you make this verdict more decisive?',
     {
         film: ['The subplot', 'carry a film of its own'],
         books: ['The running joke', 'survive several retellings'],
@@ -1066,8 +1059,8 @@ addFrame(
 );
 
 addFrame(
-    'In the end, whether {a} is _____ or merely _____ comes down to {b}.',
-    'Which of your two words does “merely” make sound like faint praise?',
+    'In the end, whether {a} is [view] or [view] comes down to {b}.',
+    'Which factor determines who will enjoy it?',
     {
         film: ['the twist', 'how closely you followed the opening scene'],
         books: ['the ending', 'what you make of the narrator'],
@@ -1085,8 +1078,8 @@ addFrame(
 );
 
 addFrame(
-    'I’d stop short of calling {a} _____, but {b} is as _____ as anything I’ve encountered this year.',
-    'How can a cautious overall verdict sit alongside such strong praise for one part?',
+    'I’d stop short of calling {a} [view], but {b} is a masterclass in [idea].',
+    'What effect does the cautious opening have on the final claim?',
     {
         film: ['the film as a whole', 'the final sequence'],
         books: ['the novel', 'the portrait of the two sisters'],
@@ -1104,8 +1097,8 @@ addFrame(
 );
 
 addFrame(
-    'For all its faults, I’d sooner {a} than settle for something _____ but entirely _____.',
-    'What trade-off is the reviewer willing to make in the final recommendation?',
+    'For all its faults, I’d sooner {a} than settle for [idea] disguised as [idea].',
+    'What is the difference between a preference and a recommendation?',
     {
         film: 'watch this strange little comedy again',
         books: 'reread this eccentric family saga',
@@ -1122,431 +1115,374 @@ addFrame(
     }
 );
 
-const LEVEL_ORDER = ['B1', 'B2', 'C1'];
+// A physical card has one identity and two readings. Only the identity (the
+// first phrase) is held or spent. The gap chooses a reading, never a topic.
+const LEVEL_ORDER = ['B2', 'C1'];
 const WRITE_IN = '✎ Write your own';
-const whiteCardDecks = {
-    B1: [
-        'active', 'amazing', 'amusing', 'angry', 'annoying', 'artistic', 'attractive', 'badly made',
-        'badly written', 'beautiful', 'beautiful to watch', 'boring', 'bright', 'bright and sunny',
-        'brilliant', 'busy', 'calm', 'charming', 'cheap', 'cheap and cheerful', 'cheap to run',
-        'cheerful', 'classic', 'clean', 'clean and tidy', 'clear', 'clear and simple', 'clever',
-        'cold', 'colourful', 'comfortable', 'common', 'confusing', 'cool', 'cosy', 'crazy', 'creative',
-        'crowded', 'cute', 'dark', 'delicious', 'different', 'difficult', 'dirty', 'disappointing',
-        'dull', 'easy', 'easy to find', 'easy to follow', 'easy to miss', 'easy to read',
-        'easy to use', 'easy to watch', 'empty', 'enjoyable', 'entertaining', 'excellent', 'exciting',
-        'exhausting', 'expensive', 'fair', 'false', 'familiar', 'fantastic', 'far too long',
-        'far too short', 'fascinating', 'fashionable', 'fast', 'fine', 'fresh', 'friendly',
-        'frightening', 'full of action', 'full of colour', 'full of energy', 'full of life',
-        'full of surprises', 'fun', 'fun to play', 'fun to watch', 'funny', 'gentle',
-        'good for a laugh', 'good for beginners', 'good value', 'great', 'great for families',
-        'great fun', 'happy', 'hard', 'hard to believe', 'hard to explain', 'hard to follow',
-        'hard to forget', 'hard to hear', 'hard to read', 'hard to use', 'hard to watch', 'heavy',
-        'helpful', 'honest', 'horrible', 'hot', 'huge', 'important', 'impossible', 'impressive',
-        'interesting', 'just right', 'kind', 'light', 'lively', 'lonely', 'long', 'loud', 'lovely',
-        'lovely to hear', 'lucky', 'made for children', 'messy', 'modern', 'moving', 'much too loud',
-        'natural', 'nice', 'nice and quiet', 'nice to look at', 'noisy', 'normal', 'nothing special',
-        'old-fashioned', 'ordinary', 'original', 'out of date', 'over the top', 'peaceful', 'perfect',
-        'pleasant', 'poor', 'poorly made', 'popular', 'powerful', 'pretty', 'quick', 'quick and easy',
-        'quiet', 'rather boring', 'ready to use', 'real', 'really annoying', 'really useful',
-        'relaxing', 'rich', 'romantic', 'rude', 'sad', 'safe', 'scary', 'serious', 'shocking', 'short',
-        'silly', 'simple', 'simple to learn', 'slow', 'slow to start', 'smart', 'soft', 'special',
-        'strange', 'strong', 'surprising', 'surprisingly cheap', 'sweet', 'terrible', 'thrilling',
-        'tiny', 'tiring', 'too good to miss', 'too hot to eat', 'too loud', 'too much fun',
-        'too noisy', 'too sweet', 'traditional', 'true to life', 'ugly', 'uncomfortable', 'unfair',
-        'unfriendly', 'unhappy', 'unpleasant', 'unusual', 'useful', 'useless', 'very funny', 'warm',
-        'warm and friendly', 'weak', 'weird', 'well made', 'well organised', 'well planned',
-        'well worth it', 'well written', 'wet', 'wild', 'wonderful', 'worth a visit', 'worth reading',
-        'worth seeing', 'worth trying', 'worth watching', 'wrong', 'wrong for me'
-    ],
-    B2: [
-        'a bit much', 'a little forced', 'a little rushed', 'a little uneven', 'a touch too sweet',
-        'absolutely awful', 'absolutely gorgeous', 'absorbing', 'absurd', 'acceptable', 'accessible',
-        'accurate', 'action-packed', 'addictive', 'affordable', 'aggressive', 'aimed at adults',
-        'alarming', 'almost believable', 'almost perfect', 'almost silent', 'amateur', 'ambitious',
-        'ancient-looking', 'angry but funny', 'annoyingly loud', 'anxious', 'anything but dull',
-        'appealing', 'appealing at first', 'artificial', 'as good as ever', 'as good as new',
-        'astonishing', 'astonishingly cheap', 'at its best live', 'at times confusing', 'authentic',
-        'average', 'awful', 'awkward', 'awkward at first', 'badly acted', 'badly edited', 'badly lit',
-        'badly organised', 'badly paced', 'badly put together', 'badly timed', 'barely audible',
-        'basic', 'bearable', 'beautifully acted', 'beautifully filmed', 'beautifully made',
-        'believable', 'better than ever', 'beyond belief', 'big on style', 'bitter', 'bitterly cold',
-        'bizarre', 'bold', 'brave', 'breathtaking', 'bright and bold', 'brightly coloured',
-        'brightly lit', 'brilliantly funny', 'brilliantly simple', 'brutal', 'built to last',
-        'calm and confident', 'calming', 'carefully chosen', 'carefully planned', 'careless', 'casual',
-        'casual and relaxed', 'challenging', 'characterful', 'charming at first', 'cheaply made',
-        'child-friendly', 'childish', 'chilly', 'clearly explained', 'closely observed', 'clumsy',
-        'colourful and loud', 'colourless', 'comfortably familiar', 'comic', 'commercial', 'compact',
-        'competitive', 'complete', 'completely mad', 'complex', 'complicated', 'contemporary',
-        'convenient', 'convincing', 'cool and calm', 'cool under pressure', 'costly', 'crazy but true',
-        'crowded at times', 'cruel', 'curious', 'dangerous', 'daring', 'darkly funny', 'decent',
-        'deep', 'deeply emotional', 'deeply personal', 'deeply serious', 'delightful',
-        'delightfully silly', 'demanding', 'depressing', 'designed for two', 'detailed',
-        'difficult to judge', 'difficult to like', 'disappointingly thin', 'disgusting', 'dishonest',
-        'disorganised', 'distracting', 'disturbing', 'double-edged', 'down to earth', 'downright rude',
-        'dramatic', 'dramatic at times', 'dreadful', 'dry', 'dull in places', 'easily forgotten',
-        'easy on the eye', 'easy to ignore', 'easy to love', 'easy to put down', 'easy to spot',
-        'easy to understand', 'effective', 'effective at first', 'elegant', 'elegant and simple',
-        'embarrassing', 'emotional', 'encouraging', 'endlessly amusing', 'energetic', 'engaging',
-        'enjoyable at times', 'enjoyable in parts', 'enormous', 'entirely believable',
-        'entirely convincing', 'entirely fictional', 'entirely new', 'entirely pointless',
-        'especially helpful', 'essential', 'exactly right', 'excellent for kids', 'excellent value',
-        'exceptional', 'exciting to watch', 'exotic', 'expensive to run', 'experimental',
-        'extraordinary', 'extreme', 'extremely moving', 'eye-catching', 'fairly ordinary',
-        'fairly priced', 'fake', 'family-friendly', 'fancy', 'far from boring', 'far from clear',
-        'far from ideal', 'far from perfect', 'far too busy', 'far too familiar',
-        'far too predictable', 'fast and furious', 'fast-paced', 'fearless', 'fine in small doses',
-        'fit for a king', 'flat', 'flexible', 'foolish', 'formal', 'free of charge',
-        'frightfully cold', 'frustrating', 'full of character', 'full of charm', 'full of detail',
-        'full of drama', 'full of feeling', 'full of fun', 'full of holes', 'full of ideas',
-        'full of promise', 'full of tension', 'fun for all ages', 'funny in places', 'generous',
-        'genuine', 'genuinely funny', 'genuinely scary', 'glamorous', 'glorious', 'good in parts',
-        'good on paper', 'good to look at', 'good-looking', 'gorgeous', 'graceful', 'grand',
-        'grand in scale', 'great for sharing', 'great to listen to', 'great value', 'greedy',
-        'gripping', 'handy', 'hard to avoid', 'hard to beat', 'hard to describe', 'hard to dislike',
-        'hard to ignore', 'hard to imagine', 'hard to put down', 'hard to resist', 'hard to take in',
-        'hardly surprising', 'harmless', 'healthy', 'heartbreaking', 'heartless', 'heavy going',
-        'highly enjoyable', 'highly technical', 'hilarious', 'historic', 'honest and direct',
-        'hopeless', 'hopelessly lost', 'humorous', 'ideal', 'imaginative', 'impossible to hate',
-        'impossible to miss', 'impossible to use', 'impractical', 'impressively fast',
-        'in a class of its own', 'in poor taste', 'inaccurate', 'inappropriate', 'incredible',
-        'incredibly cheap', 'incredibly noisy', 'incredibly useful', 'independent', 'informal',
-        'informative', 'innocent', 'inspiring', 'instantly familiar', 'intelligent', 'intense',
-        'interactive', 'interesting to see', 'intriguing', 'inventive', 'irresponsible', 'irritating',
-        'joyful', 'just plain silly', 'keenly priced', 'lacking in detail', 'larger than life', 'lazy',
-        'lifelike', 'light and fresh', 'light on detail', 'light-hearted', 'like a dream',
-        'likely to surprise', 'limited', 'logical', 'long and slow', 'lost in translation',
-        'loud and clear', 'lovely to look at', 'low on energy', 'low-cost', 'luxurious',
-        'made for sharing', 'magical', 'magnificent', 'marvellous', 'massive', 'meaningful',
-        'meaningless', 'memorable', 'mild', 'mildly amusing', 'miles better', 'misleading',
-        'modern in style', 'more fun than work', 'much too crowded', 'mysterious', 'narrow',
-        'near perfect', 'nearly impossible', 'neatly organised', 'negative', 'nicely done',
-        'no great surprise', 'nothing like home', 'obvious', 'obviously fake', 'odd', 'oddly familiar',
-        'oddly relaxing', 'offensive', 'old but gold', 'old-school', 'open to debate',
-        'open to everyone', 'out of place', 'out of the ordinary', 'out of this world', 'outstanding',
-        'over in a flash', 'overpriced', 'overrated', 'packed with action', 'packed with detail',
-        'painful', 'painfully obvious', 'painfully slow', 'passionate', 'perfect for a date',
-        'perfect for winter', 'perfectly clear', 'perfectly fine', 'perfectly ordinary', 'personal',
-        'playful', 'pleasantly quiet', 'pleasing to the eye', 'pointless', 'polished', 'poor value',
-        'poorly acted', 'poorly designed', 'poorly explained', 'poorly lit', 'poorly organised',
-        'poorly written', 'positive', 'practical', 'predictable', 'pretty convincing',
-        'pretty impressive', 'private', 'professional', 'promising', 'quite simply awful',
-        'rather charming', 'rather childish', 'rather disappointing', 'rather limited',
-        'rather special', 'readable', 'realistic', 'reasonable', 'reasonably priced', 'refreshing',
-        'reliable', 'remarkable', 'repetitive', 'respectful', 'rewarding', 'rich in colour',
-        'rich in detail', 'ridiculous', 'risky', 'rough', 'safe but boring', 'safe for children',
-        'satisfying', 'sensible', 'sensitive', 'seriously funny', 'sharp', 'short and sweet',
-        'short of ideas', 'simple but effective', 'sincere', 'slightly confusing', 'slightly dated',
-        'slightly odd', 'slightly strange', 'slightly worrying', 'slow in places',
-        'small but beautiful', 'smooth', 'smooth and quiet', 'soft and gentle', 'sophisticated',
-        'spectacular', 'speedy', 'spicy', 'spooky', 'strangely quiet', 'stressful', 'striking',
-        'strong on detail', 'stunning', 'stylish', 'stylish but simple', 'successful', 'suitable',
-        'superb', 'surprisingly dark', 'surprisingly easy', 'surprisingly good', 'surprisingly moving',
-        'surprisingly quick', 'surprisingly tasty', 'suspiciously cheap', 'sweet and sour', 'tasty',
-        'tempting', 'tense', 'terribly dull', 'terribly sad', 'terrific', 'terrifying', 'thoughtful',
-        'timeless', 'tiny but useful', 'too good to be true', 'too long by half', 'too loud for me',
-        'too nice to share', 'too slow for words', 'totally different', 'totally pointless',
-        'totally unexpected', 'touching', 'tragic', 'true to the book', 'truly awful',
-        'truly impressive', 'truly memorable', 'truly original', 'typical', 'typical of its time',
-        'unattractive', 'unbelievable', 'unclear', 'unconvincing', 'unexpected', 'unexpectedly funny',
-        'unexpectedly gentle', 'unfairly criticised', 'unfairly ignored', 'unforgettable',
-        'unfortunate', 'unique', 'unnecessary', 'unpredictable', 'unrealistic', 'unreliable',
-        'unremarkable', 'unsuitable', 'up to date', 'upsetting', 'useful in practice',
-        'very much of its time', 'violent', 'visually impressive', 'visually striking',
-        'visually stunning', 'warm and cosy', 'warm and generous', 'warm-hearted', 'weak in places',
-        'weak on detail', 'welcoming', 'well acted', 'well balanced', 'well built', 'well cast',
-        'well chosen', 'well designed', 'well directed', 'well edited', 'well explained',
-        'well filmed', 'well illustrated', 'well known', 'well lit', 'well paced', 'well presented',
-        'well produced', 'well researched', 'well suited', 'well told', 'well worth a visit',
-        'well worth the wait', 'witty', 'wonderfully clear', 'wonderfully strange', 'wonderfully warm',
-        'worrying', 'worth a detour', 'worth a look', 'worth a second look', 'worth every penny',
-        'worth the effort', 'worth the money', 'worth the trip', 'worth your time', 'worthwhile'
-    ],
-    C1: [
-        'a cut above the rest', 'a little steep', 'a little too daring', 'a shade too salty',
-        'abrasive', 'abstract', 'absurdly ambitious', 'absurdly fiddly', 'absurdly good value',
-        'absurdly overpriced', 'absurdly pompous', 'accomplished', 'achingly beautiful',
-        'achingly familiar', 'achingly slow', 'achingly tender', 'acidic', 'acutely observed',
-        'adaptable', 'addictive by design', 'admirable', 'admirably concise', 'admirably restrained',
-        'adventurous', 'affecting', 'airy', 'alarmingly frank', 'alarmingly lifelike', 'alienating',
-        'all too brief', 'all too predictable', 'all-consuming', 'alluring', 'almost beyond parody',
-        'almost comical', 'almost dreamlike', 'almost hypnotic', 'almost inaudible',
-        'almost too intimate', 'almost too polished', 'almost unbearably sad', 'almost worth the hype',
-        'aloof', 'amateurish', 'ambiguous', 'ambivalent', 'amusingly awkward', 'amusingly blunt',
-        'anachronistic', 'anarchic', 'anarchic in spirit', 'angry yet tender', 'animated',
-        'anticlimactic', 'appalling', 'apparently effortless', 'apparently serious',
-        'appealingly rough', 'arbitrary', 'arresting', 'artful', 'artfully arranged',
-        'as good as it gets', 'assured', 'astonishingly fluid', 'astonishingly vivid', 'astute',
-        'at best forgettable', 'at once sad and funny', 'atmospheric', 'attractively absurd',
-        'attractively priced', 'audacious', 'audacious in scope', 'audibly out of tune',
-        'authentic in tone', 'authoritative', 'autobiographical', 'avant-garde', 'awash with colour',
-        'awfully moving', 'awkward to navigate', 'awkward to reach', 'bad in a good way',
-        'badly misjudged', 'badly overcrowded', 'baffling', 'balanced', 'bare-bones',
-        'barely affordable', 'barely coherent', 'barely edible', 'barely watchable',
-        'barely worth a glance', 'beautifully arranged', 'beautifully balanced', 'beautifully bleak',
-        'beautifully composed', 'beautifully crafted', 'beautifully intuitive', 'beautifully judged',
-        'beautifully kept', 'beautifully lit', 'beautifully paced', 'beautifully plated',
-        'beautifully realised', 'beautifully shot', 'beautifully spare', 'beautifully staged',
-        'beautifully sung', 'beautifully told', 'beautifully voiced', 'beguiling',
-        'beguilingly simple', 'belated', 'beneath contempt', 'better in hindsight',
-        'better in small doses', 'better on paper', 'better than expected', 'bewildering',
-        'bewilderingly complex', 'bewitching', 'beyond comparison', 'beyond my budget',
-        'beyond parody', 'beyond reproach', 'biased', 'biting', 'bitingly funny', 'bittersweet',
-        'bittersweet at best', 'bland', 'bleak', 'bleak but hopeful', 'blissfully ad-free',
-        'blissfully calm', 'blissfully daft', 'blissfully mellow', 'blissfully quiet',
-        'blissfully remote', 'blissfully simple', 'bloated', 'blunt but heartfelt', 'bold and brash',
-        'bold in conception', 'boldly experimental', 'boldly irreverent', 'boldly original',
-        'boldly spiced', 'bombastic', 'bone dry', 'brash', 'brazen', 'brazenly silly', 'breathless',
-        'breathlessly exciting', 'breathtakingly bold', 'breezy', 'bright and airy',
-        'brilliant in bursts', 'brilliantly cast', 'brilliantly deadpan', 'brilliantly executed',
-        'brilliantly lit', 'brilliantly observed', 'brilliantly realised', 'brilliantly staged',
-        'brimming with charm', 'brimming with warmth', 'brisk', 'brisk and witty', 'briskly paced',
-        'brittle', 'brooding', 'brutal yet tender', 'brutally expensive', 'brutally honest',
-        'budget-friendly', 'burdensome', 'bursting with flavour', 'bursting with ideas',
-        'businesslike', 'calculated', 'calm on the surface', 'candid', 'captivating',
-        'captivatingly odd', 'carefree', 'carefully crafted', 'carefully curated', 'carefully layered',
-        'carefully restored', 'carefully structured', 'casually elegant', 'catchy beyond belief',
-        'cathartic', 'cerebral', 'challenging in parts', 'chaotic', 'charismatic',
-        'charmingly chaotic', 'charmingly shabby', 'cheerfully absurd', 'cheerfully chaotic',
-        'childishly funny', 'chilling', 'chillingly plausible', 'chilly at best', 'cinematic',
-        'claustrophobic', 'clean and uncluttered', 'clever but smug', 'cleverly constructed',
-        'cleverly disguised', 'cleverly edited', 'cleverly integrated', 'cleverly paced', 'clinical',
-        'cloyingly sweet', 'clumsily handled', 'clumsily written', 'clunky', 'clunky at best',
-        'cluttered', 'coarse', 'coherent', 'cohesive', 'cold and calculated', 'coldly efficient',
-        'colourful in parts', 'colourfully staged', 'comfortably spacious', 'comforting',
-        'comfortingly familiar', 'comfortingly rich', 'comically inept', 'comically overblown',
-        'commendable', 'commercially slick', 'compact and neat', 'compassionate', 'compelling',
-        'competitively priced', 'complacent', 'completely bonkers', 'compulsively readable', 'concise',
-        'condescending', 'confidently directed', 'confrontational', 'consistently engaging',
-        'consistently strong', 'constantly surprising', 'contemporary in tone', 'contrived',
-        'controversial', 'conveniently located', 'conventional', 'convincingly acted',
-        'convincingly staged', 'coolly detached', 'coolly efficient', 'corny', 'cosmopolitan',
-        'cost-effective', 'courageous', 'cramped', 'cramped and stuffy', 'creepy', 'criminally bland',
-        'criminally underrated', 'cringe-inducing', 'crisp', 'crisp and clear', 'crowd-pleasing',
-        'crowded with detail', 'crude', 'cruelly funny', 'curiously addictive', 'curiously distant',
-        'curiously flat', 'curiously lifeless', 'curiously moving', 'curiously muted', 'cutting',
-        'cynical', 'daft', 'dangerously moreish', 'daring in scope', 'daunting', 'dazzling',
-        'dazzlingly inventive', 'deadpan', 'deafening', 'deafeningly loud', 'deceptive',
-        'deceptively calm', 'deceptively complex', 'deceptively gentle', 'deceptively light',
-        'deceptively modest', 'deceptively simple', 'deceptively spacious', 'deceptively tricky',
-        'decidedly niche', 'decorative', 'deeply affecting', 'deeply divisive', 'deeply flawed',
-        'deeply humane', 'deeply moving', 'deeply nostalgic', 'deeply satisfying', 'deeply unsettling',
-        'defiant', 'deliberately corny', 'deliberately vague', 'delicate', 'delicately balanced',
-        'delicately flavoured', 'delicately handled', 'delicately spiced', 'deliciously absurd',
-        'deliciously crisp', 'deliciously dark', 'deliciously dry', 'deliciously tactile',
-        'delightful throughout', 'delightfully cosy', 'delightfully daft', 'delightfully odd',
-        'delightfully offbeat', 'delightfully secluded', 'delightfully tactile', 'delightfully warm',
-        'delightfully weird', 'demanding at times', 'dense', 'depressingly familiar', 'derivative',
-        'deserving of praise', 'desolate', 'desperately unfunny', 'detached', 'devastating',
-        'devilishly tricky', 'didactic', 'difficult to put down', 'dignified', 'directionless',
-        'disappointingly brief', 'disappointingly dry', 'disappointingly slow', 'disappointingly tame',
-        'disarming', 'disarmingly direct', 'disarmingly funny', 'disarmingly honest',
-        'disarmingly simple', 'disarmingly sweet', 'disconcerting', 'disjointed',
-        'disjointed at times', 'dismal', 'dismally lit', 'disorientating', 'disposable', 'distinctive',
-        'distinctly fishy', 'distinctly low-tech', 'distinctly odd', 'distinctly unhelpful',
-        'distractingly busy', 'distractingly loud', 'disturbingly real', 'divinely smooth', 'divisive',
-        'divisive by design', 'downright bizarre', 'dreamlike', 'dry as dust', 'dryly amusing',
-        'dynamic', 'earnest', 'earthy', 'easily overlooked', 'easy to navigate', 'eccentric',
-        'eclectic', 'economical', 'edgy', 'eerily calm', 'eerily deserted', 'eerily empty',
-        'eerily familiar', 'eerily lifelike', 'eerily quiet', 'eerily silent', 'effortless',
-        'effortlessly chic', 'effortlessly cool', 'effortlessly funny', 'effortlessly readable',
-        'elaborate', 'electrifying', 'elegantly designed', 'elegantly simple', 'elegantly staged',
-        'elegantly understated', 'eloquent', 'embarrassingly bad', 'eminently practical',
-        'emotionally charged', 'emotionally flat', 'emotionally honest', 'emotionally raw',
-        'emotionally rich', 'emotionally thin', 'empathetic', 'empowering', 'enchanting', 'endearing',
-        'endearingly awkward', 'endearingly clumsy', 'endearingly silly', 'endlessly adaptable',
-        'endlessly engaging', 'endlessly inventive', 'endlessly patient', 'endlessly quotable',
-        'endlessly uplifting', 'engrossing', 'enigmatic', 'enlightening', 'entertaining enough',
-        'enthralling', 'enticing', 'entirely absorbing', 'entirely foolproof', 'entirely forgettable',
-        'entirely joyless', 'entirely unscripted', 'epic', 'erratic', 'evasive', 'evocative',
-        'evocative of home', 'exacting', 'exceedingly clumsy', 'exceptionally clear',
-        'exceptionally vivid', 'excessive', 'excessively earnest', 'excessively long',
-        'excessively ornate', 'excessively rich', 'exhausting to watch', 'exhaustive', 'exhilarating',
-        'exorbitantly priced', 'exotic in flavour', 'expertly crafted', 'expertly guided',
-        'expertly seasoned', 'explicit', 'exploitative', 'expressive', 'exquisite',
-        'exquisitely delicate', 'exquisitely detailed', 'exquisitely filmed', 'exquisitely timed',
-        'extravagant', 'exuberant', 'eye-opening', 'faintly absurd', 'faintly discordant',
-        'faintly disturbing', 'faintly ridiculous', 'faintly sinister', 'far from essential',
-        'far from flawless', 'far from idyllic', 'far from intuitive', 'far too oily', 'far-fetched',
-        'farcical at times', 'fashionably bleak', 'fast-moving', 'fastidious', 'fatally flawed',
-        'faultlessly cooked', 'faultlessly polite', 'fearsomely clever', 'ferociously paced',
-        'fiendishly difficult', 'fierce', 'fiercely honest', 'filled with longing', 'finely balanced',
-        'finely crafted', 'finely drawn', 'finely textured', 'finely tuned', 'first-rate',
-        'fit for purpose', 'fitfully enjoyable', 'flamboyant', 'flawed but rewarding', 'flawless',
-        'flawlessly executed', 'fleeting', 'fleeting but intense', 'flimsy', 'fluid',
-        'fluid and graceful', 'foolproof', 'forgettable', 'formally daring', 'formulaic',
-        'frankly unaffordable', 'frankly unusable', 'frantic', 'frequently hilarious', 'fresh-faced',
-        'freshly prepared', 'frivolous', 'frustratingly brief', 'frustratingly buggy',
-        'frustratingly remote', 'frustratingly slow', 'full of depth', 'full of glitches',
-        'full of heart', 'full of momentum', 'full of quiet anger', 'full of regret',
-        'full of suspense', 'full of swagger', 'full of visual wit', 'full-bodied', 'functional',
-        'fundamentally flawed', 'funny by accident', 'funny despite itself', 'funny in hindsight',
-        'futuristic', 'garish', 'generously portioned', 'gently mocking', 'genuinely affecting',
-        'genuinely chilling', 'genuinely gripping', 'genuinely haunting', 'genuinely heartfelt',
-        'genuinely tense', 'genuinely uplifting', 'genuinely welcoming', 'genuinely witty', 'gimmicky',
-        'gleefully chaotic', 'gleefully sarcastic', 'gloomy', 'gloriously camp',
-        'gloriously colourful', 'gloriously daft', 'gloriously escapist', 'gloriously frantic',
-        'gloriously garish', 'gloriously gooey', 'gloriously inventive', 'gloriously loud',
-        'gloriously messy', 'gloriously overdone', 'gloriously peaceful', 'gloriously silly', 'glossy',
-        'good by any standard', 'good for a giggle', 'gorgeously shot', 'graceful in motion',
-        'gracefully written', 'graphic', 'gratifying', 'greasy in places', 'grim', 'gritty',
-        'groundbreaking', 'gruelling', 'hammy', 'hard to anticipate', 'hard to fault',
-        'hard to follow live', 'hard to live up to', 'hard to recommend', 'hard to shake off',
-        'hard to sit through', 'hard-hitting', 'hardly groundbreaking', 'hardly revolutionary',
-        'harmonious', 'harrowing', 'haunting', 'hauntingly beautiful', 'heart-rending', 'heartfelt',
-        'heartfelt but clumsy', 'heartwarming', 'heavenly', 'heavy on irony', 'heavy on spectacle',
-        'heavy-handed', 'hectic', 'high on style', 'highly addictive', 'highly distinctive',
-        'highly polished', 'highly responsive', 'highly stylised', 'highly topical',
-        'hilariously awkward', 'hit-and-miss', 'hollow', 'homely', 'honest to a fault',
-        'hopelessly crowded', 'hopelessly dated', 'hopelessly earnest', 'hopelessly unreliable',
-        'horrendous', 'hugely overrated', 'hypnotic', 'ideal for beginners', 'ideally situated',
-        'idiosyncratic', 'idyllic', 'immaculate', 'immaculately clean', 'immediately engaging',
-        'immersive', 'impeccably cast', 'impeccably designed', 'impeccably paced', 'impeccably played',
-        'impeccably run', 'impersonal', 'implausible', 'impossible to ignore', 'impossible to master',
-        'impossible to predict', 'impossibly bleak', 'impossibly cramped', 'impossibly tender',
-        'impressively robust', 'impressively silly', 'impressively staged', 'in dire need of work',
-        'in need of editing', 'inaccessible', 'inadequate', 'incoherent', 'inconclusive',
-        'inconsistent', 'inconvenient', 'incredibly slick', 'incredibly versatile', 'indispensable',
-        'indulgent', 'indulgently creamy', 'ineffective', 'infectiously upbeat', 'infuriatingly slow',
-        'ingenious', 'innovative', 'insightful', 'instantly absorbing', 'instantly accessible',
-        'instantly appealing', 'instantly dated', 'instantly hummable', 'intensely personal',
-        'intentionally bad', 'intimate', 'intimidating', 'intricate', 'intricately plotted',
-        'intricately woven', 'intrusive', 'intuitive', 'intuitively laid out', 'inventive in flashes',
-        'invitingly warm', 'ironic', 'irrelevant', 'irresistible', 'irresistibly catchy',
-        'irresistibly crisp', 'irresistibly quirky', 'irreverent', 'irritatingly catchy',
-        'irritatingly fiddly', 'isolating', 'jarring', 'jarringly loud', 'jaw-dropping', 'joyous',
-        'just about workable', 'just shy of greatness', 'just shy of parody', 'knowingly ridiculous',
-        'laboured', 'laced with irony', 'laced with sadness', 'laced with wit', 'lacking in suspense',
-        'lacklustre', 'largely forgettable', 'laugh-out-loud funny', 'laughably bad',
-        'laughably earnest', 'laughably pompous', 'lavish', 'lavishly decorated',
-        'lavishly illustrated', 'lavishly staged', 'leisurely', 'less than convincing', 'liberating',
-        'lifeless', 'light on amenities', 'light on laughs', 'light on plot', 'light on sentiment',
-        'light on substance', 'lightning-fast', 'literal-minded', 'little short of magic',
-        'locally sourced', 'long overdue', 'long-winded', 'loosely structured', 'lopsided',
-        'lovingly restored', 'low-key', 'ludicrous', 'lush', 'lyrical', 'lyrical in places',
-        'lyrically inventive', 'macabre', 'maddeningly catchy', 'magnetic', 'masterful',
-        'masterfully told', 'melancholy', 'melodramatic', 'melt-in-the-mouth', 'mercifully brief',
-        'mercifully uncrowded', 'mercilessly funny', 'mesmerising', 'mesmerising at times',
-        'mesmerising to watch', 'meticulous', 'meticulously planned', 'mildly unsettling',
-        'miles from anywhere', 'mind-numbingly dull', 'minimalist', 'minutely detailed', 'mischievous',
-        'misguided', 'moderately priced', 'modest', 'monotonous', 'more daft than deft',
-        'more fun than most', 'more grim than funny', 'more sweet than sour', 'mouth-watering',
-        'much too safe', 'muddled', 'mundane', 'musically ambitious', 'musically rich',
-        'muted in tone', 'naive', 'narrative-driven', 'nearly unwatchable', 'neatly constructed',
-        'needlessly complex', 'nerve-racking', 'nostalgic', 'not for everyone', 'notably restrained',
-        'notoriously tricky', 'nuanced', 'obscure', 'obtrusive', 'oddly absorbing', 'oddly chewy',
-        'oddly comforting', 'oddly disjointed', 'oddly drawn out', 'oddly endearing',
-        'oddly forgettable', 'oddly haunting', 'oddly hilarious', 'oddly hypnotic', 'oddly impersonal',
-        'oddly reassuring', 'oddly satisfying', 'oddly touching', 'off-putting', 'offbeat', 'ominous',
-        'one-dimensional', 'oppressive', 'ornate', 'out of focus', 'outlandish', 'outrageous',
-        'outrageously funny', 'over far too soon', 'overambitious', 'overblown', 'overcomplicated',
-        'overcooked', 'overhyped', 'overlong', 'overlong in places', 'overly elaborate',
-        'overly familiar', 'overly polished', 'overly technical', 'overly theatrical', 'overpowering',
-        'overpoweringly sour', 'overrun with tourists', 'overstated', 'overwhelming',
-        'overwhelmingly sad', 'overwrought', 'packed with twists', 'painfully awkward',
-        'painfully candid', 'painfully cheesy', 'painfully cramped', 'painfully drab',
-        'painfully drawn out', 'painfully earnest', 'painfully honest', 'painfully intimate',
-        'painfully overpriced', 'painfully repetitive', 'painstakingly made', 'patchy', 'patronising',
-        'perceptive', 'perfectly balanced', 'perfectly cast', 'perfectly deadpan', 'perfectly framed',
-        'perfectly in sync', 'perfectly located', 'perfectly paced', 'perfectly pitched',
-        'perfectly seasoned', 'perfectly timed', 'persuasive', 'picturesque', 'pitch-perfect',
-        'plausible', 'playfully absurd', 'playfully ironic', 'pleasantly brisk', 'pleasantly secluded',
-        'pleasantly tangy', 'pleasingly raw', 'pleasingly simple', 'plodding', 'poignant',
-        'poignant in places', 'pointed', 'politely sarcastic', 'poor value for money',
-        'poorly conceived', 'poorly executed', 'poorly presented', 'poorly signposted',
-        'poorly thought out', 'positively electric', 'positively palatial', 'predictably bland',
-        'predictably chaotic', 'preposterous', 'pretentious', 'priceless', 'pricelessly silly',
-        'profound', 'prohibitively costly', 'prone to crashing', 'provocative', 'pulsating', 'punchy',
-        'puzzling', 'quaint', 'quietly affecting', 'quietly devastating', 'quietly disturbing',
-        'quietly efficient', 'quietly elegant', 'quietly gripping', 'quietly hilarious',
-        'quietly moving', 'quietly powerful', 'quietly reassuring', 'quietly triumphant', 'quirky',
-        'rarely convincing', 'rarely matched', 'rather run-down', 'raw', 'raw and immediate',
-        'razor-sharp', 'razor-sharp in places', 'reasonably enjoyable', 'reassuring', 'rebellious',
-        'refined', 'refreshingly direct', 'refreshingly frank', 'refreshingly human',
-        'refreshingly modest', 'refreshingly raw', 'refreshingly spare', 'refreshingly unusual',
-        'relentless', 'relentlessly grim', 'relentlessly noisy', 'relentlessly upbeat', 'relevant',
-        'remarkably assured', 'remarkably candid', 'remarkably lifelike', 'remarkably powerful',
-        'remarkably subtle', 'remarkably tender', 'remarkably unspoilt', 'remarkably witty', 'remote',
-        'restrained', 'retro', 'rich in dry humour', 'rich in emotion', 'rich in history',
-        'rich in texture', 'rich yet delicate', 'richly atmospheric', 'richly detailed',
-        'richly layered', 'richly textured', 'ridiculously cheap', 'ridiculously clever',
-        'ridiculously easy', 'riotously funny', 'ripe for a revival', 'risk-free', 'riveting',
-        'robust', 'rooted in reality', 'rough at the edges', 'rousing', 'ruinously expensive',
-        'rushed', 'rustic', 'sadly underdeveloped', 'satirical', 'savage', 'scathing', 'seamless',
-        'seamlessly edited', 'seamlessly integrated', 'second best', 'second to none', 'second-rate',
-        'self-aware', 'self-conscious', 'self-deprecating', 'self-indulgent', 'sentimental',
-        'seriously flawed', 'shabby but spotless', 'shallow', 'shambolic', 'shamelessly cheesy',
-        'shamelessly flashy', 'sharp and satirical', 'sharp-witted', 'sharply bittersweet',
-        'sharply drawn', 'sharply observed', 'short on atmosphere', 'short on detail',
-        'short on substance', 'short on subtlety', 'short on warmth', 'short-lived',
-        'showy but hollow', 'side-splitting', 'silky smooth', 'simplistic', 'simply unmissable',
-        'sincere to a fault', 'skilfully handled', 'skilfully woven', 'sleek and intuitive', 'slick',
-        'slick but shallow', 'slick but soulless', 'slickly produced', 'slow but absorbing',
-        'slow to get going', 'slow to respond', 'sluggish', 'slyly amusing', 'smug', 'sneakily clever',
-        'soaked in nostalgia', 'soaring', 'soft at heart', 'sombre in tone', 'soothing',
-        'sorely lacking', 'soulful', 'soulless', 'spacious', 'spare', 'sparse yet effective',
-        'spectacularly scenic', 'spectacularly staged', 'spellbinding', 'spontaneous', 'stale',
-        'stark', 'starkly beautiful', 'startling', 'steeped in history', 'stiflingly hot', 'stilted',
-        'stirring', 'straight-faced', 'straightforward', 'strangely addictive', 'strangely comforting',
-        'strangely moving', 'strangely peaceful', 'strangely soothing', 'strikingly bold',
-        'strikingly different', 'strikingly lifelike', 'strikingly modern', 'strikingly original',
-        'strikingly simple', 'strikingly sparse', 'stunningly beautiful', 'stylised',
-        'stylish yet hollow', 'stylistically daring', 'subdued', 'substantial', 'subtle',
-        'subtly layered', 'subtly smoky', 'subtly unsettling', 'subversive', 'sumptuous',
-        'superbly acted', 'superbly cast', 'superbly designed', 'superbly directed',
-        'superbly executed', 'superbly written', 'superficial', 'surprisingly bleak',
-        'surprisingly central', 'surprisingly filling', 'surprisingly robust', 'surprisingly subtle',
-        'surprisingly tender', 'surprisingly witty', 'surreal', 'suspenseful', 'sweeping',
-        'sweet but never silly', 'tactful', 'tantalisingly close', 'tastefully done', 'tasteless',
-        'taut', 'technically assured', 'technically dazzling', 'technically flawless',
-        'technically sound', 'tedious', 'tedious in stretches', 'temptingly priced', 'tender',
-        'tender and funny', 'terribly earnest', 'theatrical', 'thorough', 'thoroughly absurd',
-        'thought-provoking', 'thoughtfully designed', 'thoughtfully written', 'thrillingly original',
-        'tightly constructed', 'tightly controlled', 'tightly edited', 'tightly plotted',
-        'timeless in appeal', 'timely', 'tinged with regret', 'tinged with sadness', 'tiresome',
-        'tonally consistent', 'tonally uneven', 'too clever by half', 'too close to home',
-        'too good to share', 'too long for comfort', 'too neat by half', 'too silly for words',
-        'too slick by far', 'topical', 'touchingly honest', 'touchingly sincere', 'transcendent',
-        'tricky to master', 'trivial', 'troubling', 'tucked away', 'tuneful', 'unapologetically odd',
-        'unashamedly bold', 'unashamedly retro', 'unashamedly silly', 'unashamedly touristy',
-        'unassuming', 'uncanny', 'uncompromising', 'unconventional', 'unconvincing at best',
-        'undemanding', 'undercooked', 'underrated', 'understated', 'underwhelming', 'uneven',
-        'uneven but promising', 'uneven but witty', 'unevenly paced', 'unexpectedly mellow',
-        'unexpectedly moving', 'unexpectedly pleasing', 'unexpectedly spacious', 'unexpectedly spicy',
-        'unexpectedly tender', 'unexpectedly tense', 'unfailingly polite', 'unfailingly warm',
-        'unfairly overlooked', 'unflinching', 'unfocused', 'unhelpful at best', 'uninspired',
-        'unintentionally funny', 'uninviting', 'unjustifiably pricey', 'unnecessarily rushed',
-        'unnerving', 'unnervingly calm', 'unpleasantly bitter', 'unpolished', 'unpretentious',
-        'unsentimental', 'unsettling', 'unsparingly honest', 'unusually polished',
-        'unusually versatile', 'unworthy of the hype', 'uplifting', 'user-friendly',
-        'utterly absorbing', 'utterly deadpan', 'utterly gripping', 'utterly heartless',
-        'utterly hypnotic', 'utterly idyllic', 'utterly implausible', 'utterly tasteless',
-        'utterly unmissable', 'vague', 'vastly overrated', 'versatile', 'vibrant', 'viciously funny',
-        'virtually effortless', 'visceral', 'visually arresting', 'visually cluttered',
-        'visually dazzling', 'visually extravagant', 'visually incoherent', 'visually inventive',
-        'visually rich', 'visually sumptuous', 'vivid', 'vocally demanding', 'warm without fuss',
-        'warmly affectionate', 'warmly lit', 'warmly nostalgic', 'warmly welcoming',
-        'well worth a taste', 'well worth revisiting', 'well worth the climb', 'well worth the effort',
-        'whimsical', 'wholehearted', 'wholly impractical', 'wickedly funny', 'wickedly sharp',
-        'wildly energetic', 'wildly imaginative', 'wildly inappropriate', 'wildly inventive',
-        'wildly uneven', 'wistful', 'woefully inadequate', 'woefully overlooked',
-        'wonderfully evocative', 'wonderfully humane', 'wonderfully melodic', 'wonderfully vivid',
-        'wonderfully wry', 'world-class', 'worryingly plausible', 'worth crying over',
-        'worth persisting with', 'worth queuing for', 'worth seeking out', 'worth the journey',
-        'worthy of its name', 'worthy of the hype', 'written with flair', 'wry', 'wryly amusing'
-    ]
-};
+const TONES = ['praise', 'criticism', 'open', 'wild'];
+const whiteCards = new Map();
 
-// Each level extends the previous pool, so a printed card has the same
-// position at every level where it can be dealt.
-const whitePools = new Map(LEVEL_ORDER.map((level, index) => [
-    level, LEVEL_ORDER.slice(0, index + 1).flatMap(key => whiteCardDecks[key])
-]));
-
-function getWhitePoolForLevel(levelLimit = 'C1') {
-    return whitePools.get(levelLimit) || [];
+function addPairs(level, tone, lines) {
+    for (const line of lines.trim().split('\n')) {
+        const [idea, view] = line.split('|');
+        if (whiteCards.has(idea) || !view || !TONES.includes(tone)) throw Error(line);
+        whiteCards.set(idea, { level, tone, idea, view });
+    }
 }
+addPairs('B2', 'praise', `
+a second chance to get it right|well worth a second try
+a welcome break from routine|refreshingly different
+a rare moment of honesty|refreshingly honest
+a joke that gets better every time|even funnier the second time
+a small act of kindness|unexpectedly kind
+a perfect sense of timing|perfectly timed
+a clever use of space|cleverly laid out
+a chance to feel like a child again|as much fun as being ten again
+a surprise worth keeping quiet about|too good to spoil
+a little bit of magic|quietly magical
+a personal touch|full of thoughtful little touches
+a reason to put my phone away|worth putting my phone down for
+a warm welcome for beginners|easy to get into
+a genuinely fresh idea|unlike anything else I’ve tried
+a lesson in how to listen|remarkably sensitive to people’s needs
+a laugh when I needed one|funny at just the right moment
+a detail you only notice later|even better on closer inspection
+a taste of life somewhere else|rich in details of another world
+a chance for everyone to shine|good at bringing out the best in people
+a new way of seeing an old problem|clever in a way I hadn’t expected
+a story I wanted to share|worth telling my friends about
+a sense of real adventure|full of adventure
+a little peace and quiet|wonderfully peaceful
+a very human mistake|all the more charming for its flaws
+a reason to come back|worth coming back for
+an honest answer to a difficult question|brave enough to be honest
+a simple idea that actually works|simple but effective
+a brilliant piece of teamwork|beautifully put together
+a happy accident|better than anyone had planned
+a good ear for everyday speech|natural and easy to follow
+an unexpected friendship|surprisingly warm
+a chance to try something new|surprisingly encouraging
+a moment of pure joy|joyful from start to finish
+a problem solved in seconds|wonderfully quick and easy
+a promise kept|every bit as good as promised
+the best bargain in town|worth every penny
+a reminder of home|as comforting as coming home
+a reason to stay up late|worth losing sleep over
+a burst of colour|full of life and colour
+a good excuse to invite a friend|even better with a friend
+`);
 
+addPairs('B2', 'criticism', `
+a joke with no ending|long past the point of being funny
+an excuse nobody believed|hard to take seriously
+a price tag with too many zeros|far too expensive
+a waste of a perfectly good afternoon|hardly worth staying indoors for
+a long wait for very little|hardly worth the wait
+a serious lack of practice|badly in need of a rehearsal
+a mistake nobody would admit to|wrong in a way nobody would admit
+a bad idea made worse|worse than I’d feared
+a complete lack of atmosphere|about as lively as an empty lift
+a promise nobody kept|nothing like the advert
+a problem with no obvious solution|frustratingly difficult to fix
+a choice between two bad options|equally bad either way
+a complete lack of surprise|painfully predictable
+a story I’d heard before|all too familiar
+a complete waste of talent|unworthy of the talent involved
+a design that gets in the way|awkward to use
+a final detail nobody checked|careless in the details
+a lack of basic planning|poorly thought out
+an extra charge for everything|expensive for all the wrong reasons
+a very public argument|deeply uncomfortable to witness
+an awkward attempt to sound young|too keen to sound cool
+a lack of clear directions|almost impossible to follow
+a terrible first impression|off to a dreadful start
+a cheap copy of a better idea|sadly short of the original standard
+a complete failure to listen|deaf to good advice
+a long list of broken promises|deeply disappointing
+a refusal to explain the rules|confusing for newcomers
+a lack of respect for my time|far longer than necessary
+a test of my patience|almost too slow to bear
+a slow start and a sudden stop|badly paced
+a very poor choice of music|hard on the ears
+a lack of anything new|short on fresh ideas
+a joke at the customer’s expense|funny only to the people in charge
+a small problem that grew and grew|increasingly difficult to ignore
+a weak excuse for a surprise|cheap and predictable
+a fear of trying anything new|far too safe
+a decision made in a hurry|rushed and unfinished
+a total lack of privacy|uncomfortably public
+a very expensive lesson|far too costly for what I learnt
+a complete absence of fun|about as much fun as homework
+`);
+
+addPairs('B2', 'open', `
+a sudden change of plan|nothing like the original plan
+a silence that lasted just long enough|unusually quiet
+a return to the old way of doing things|proudly old-fashioned
+a taste for danger|a little risky
+a chance to be alone|best enjoyed alone
+a very personal story|surprisingly personal
+a clear set of rules|strict about the rules
+a race against the clock|short of time from the start
+a very real sense of danger|almost too real
+a familiar face|strangely familiar
+a change of heart|unexpectedly different in the end
+a very serious approach to fun|oddly serious
+a strong sense of tradition|steeped in tradition
+a sudden burst of energy|full of nervous energy
+a surprising amount of detail|detailed down to the last button
+a touch of mystery|curiously mysterious
+a day without a plan|open to chance
+a chance to start again|full of new possibilities
+a reminder of my first day at school|oddly like my first day at school
+the feeling of being watched|a little too close for comfort
+a very different sense of humour|funny in its own way
+a reminder that time flies|over before I knew it
+a strong opinion about everything|anything but neutral
+a change of pace|different in pace from the original
+a different ending each time|different every time
+a quiet moment in the middle of it all|suddenly very still
+a sudden change of subject|almost unrelated to what came before
+a decision left to the audience|in the hands of the audience
+a chance to take the lead|ideal for people who like taking charge
+a great deal of noise|loud enough to wake the neighbours
+a close look at real life|close to real life
+a few minutes in the dark|dark enough to need a torch
+a conversation with a stranger|as awkward as talking to a stranger
+a strong family connection|very much a family affair
+a choice nobody expected|completely unexpected
+a serious question about money|all about the money
+a game of luck|largely a matter of luck
+an invitation to join in|hard to watch from the sidelines
+a single word of advice|short and to the point
+a reason to think again|worth thinking about twice
+`);
+
+addPairs('B2', 'wild', `
+a duck with a very clear plan|oddly well organised for a duck
+a birthday cake for the wrong person|as personal as a stranger’s birthday card
+a perfectly ordinary Tuesday|as normal as a Tuesday morning
+a dog in a very small hat|as charming as a dog in a tiny hat
+a family photo with one extra person|one stranger away from a family photo
+a cup of tea with three sugars|sweet enough to make my teeth hurt
+a grandmother with a spare key|as reliable as Grandma’s spare key
+a banana in a glass box|oddly important for a piece of fruit
+a single plastic chair|as inviting as a plastic chair
+a ten-minute round of applause|worthy of ten minutes of applause
+a man who brought his own door|hard to explain without drawing a door
+a fridge full of birthday candles|full of candles but short of cake
+a perfectly timed sneeze|as well timed as a sneeze in a library
+a lost tourist with a better map|better informed than our guide
+a love letter to a sandwich|oddly romantic for a sandwich
+a secret meeting in a lift|as private as a meeting in a lift
+a cat that refused to leave|as determined as a hungry cat
+a queue for a second queue|as exciting as joining a second queue
+a spare pair of socks|as welcome as dry socks in a storm
+a family of four on one bicycle|a little crowded with four people
+a free lesson in how to fall over|almost graceful on the way down
+a polite round of applause from one person|popular with exactly one person
+a school trip without the teachers|as free as a school trip without teachers
+a letter from my future self|years ahead of its time
+a suitcase full of cheese|a little heavy on the cheese
+a crown made of paper|as royal as a paper crown
+a parrot with a better memory than mine|impossible to keep secret from a parrot
+a sign saying “Please ignore this sign”|as clear as a sign pointing both ways
+a tiny model of the entire town|small enough to fit in a shoebox
+a very dramatic weather report|almost as dramatic as a weather warning
+the first five minutes of a wedding|oddly like the start of a wedding
+a lesson in how to fold a towel|about as difficult as folding a towel
+a seat next to the window|worth fighting for on a long bus journey
+a teenager without a phone|harder to find than a teenager without a phone
+a surprise visit from the local football team|big enough for a whole football team
+a postcard from next door|almost too local
+a very fast game of chess|as tense as chess against the clock
+a small problem involving a ladder|hard to reach without a ladder
+a Saturday morning in my pyjamas|as comfortable as old pyjamas
+an extra hour in bed|almost as good as an extra hour in bed
+`);
+
+addPairs('C1', 'praise', `
+a knack for making strangers feel at home|instantly disarming
+a beautifully judged pause|beautifully understated
+a refusal to talk down to the audience|refreshingly free of condescension
+a flash of dry wit|deliciously dry
+a glimpse of the extraordinary in everyday life|alive to the magic of the everyday
+a genuine affection for the subject|shot through with affection
+a flair for comic timing|impeccably timed
+a small rebellion against good taste|gloriously irreverent
+a remarkably light touch|deceptively effortless
+a quiet vote of confidence in the reader|generous in what it leaves unsaid
+a stroke of inspired casting|perfectly cast
+a welcome dose of common sense|remarkably sensible under the circumstances
+a willingness to leave well alone|mercifully free of unnecessary extras
+a fine eye for the ridiculous|wonderfully alert to the absurd
+a refusal to take shortcuts|meticulous without being fussy
+a bold departure from the usual formula|brave enough to break the mould
+a remarkable economy of words|precise without wasting a word
+a moment of unforced tenderness|moving without trying too hard
+a well-earned sense of achievement|immensely rewarding
+a genuine respect for the audience’s intelligence|intellectually demanding in the best sense
+a triumph of imagination over budget|wildly inventive on a shoestring
+a surprisingly convincing change of heart|unexpectedly persuasive
+a generous helping of self-mockery|endearingly self-aware
+a delightful disregard for convention|delightfully unconventional
+a sharp eye for what matters|beautifully focused
+a rare combination of warmth and wit|as warm as it is witty
+a sense of occasion|well worth dressing up for
+a refusal to spell out the obvious|all the better for leaving a few gaps
+a particularly elegant solution|elegant in its simplicity
+a moment of perfect stillness|quietly spellbinding
+a painstaking effort to include everyone|genuinely welcoming to all
+a well-placed hint of mischief|just mischievous enough
+a wonderfully unexpected echo of the opening|satisfyingly close to where it all began
+a burst of sheer inventiveness|bursting with invention
+a carefully guarded secret worth the wait|well worth the suspense
+a sense of scale that took my breath away|breathtaking in its ambition
+a welcome reminder of what people can do together|inspiring in its spirit of cooperation
+a touching lack of vanity|endearingly modest
+a fitting tribute to an unsung hero|deeply respectful of the people behind the scenes
+a convincing case for taking the scenic route|worth every minute of the detour
+`);
+
+addPairs('C1', 'criticism', `
+a triumph of style over substance|better to look at than to experience
+an impressive ability to miss the point|spectacularly wide of the mark
+a desperate bid to stay relevant|painfully eager to please
+a striking lack of self-awareness|blissfully unaware of its own faults
+a solution in search of a problem|ingenious but entirely unnecessary
+a remarkable waste of a golden opportunity|sadly lacking in ambition
+a series of increasingly poor decisions|spectacularly ill-judged
+a rather loose grasp of the facts|on shaky ground factually
+a regrettable fondness for explaining the joke|determined to explain every punchline
+a stubborn refusal to end|at least three endings too long
+a total disregard for the laws of physics|hard to defend on scientific grounds
+a worrying shortage of common sense|short on common sense
+a misplaced air of importance|far too pleased with itself
+an awkward silence where the applause should be|met with an awkward silence
+an entirely avoidable misunderstanding|needlessly complicated
+a complete lack of direction|in desperate need of a compass
+a glossy cover for a tired idea|suspiciously familiar beneath the gloss
+a rather selective memory|conveniently forgetful
+a display of confidence unsupported by evidence|rather more confident than convincing
+a poor imitation of last year’s success|barely recognisable after last year’s success
+a deeply unconvincing apology|unlikely to win anyone over
+a refusal to cut a single word|in urgent need of an editor
+a particularly unfortunate choice of words|clumsily phrased
+a costly obsession with appearances|all polish and no personality
+a failure to read the room|badly out of touch with its audience
+a thinly disguised sales pitch|little more than an advert
+a curious lack of curiosity|remarkably narrow in scope
+a near-total absence of subtlety|about as subtle as a fire alarm
+a string of empty gestures|more show than substance
+an alarming reliance on luck|one lucky break away from disaster
+a lack of ambition that borders on laziness|disappointingly timid
+a remarkably short attention span|unable to stick to a single idea
+a half-hearted attempt at a grand finale|short of energy when it matters most
+a painfully obvious attempt to be original|desperate to stand out
+a fine example of how to lose a loyal customer|likely to send customers elsewhere
+a collection of badly aged jokes|well past its sell-by date
+a spectacular failure to deliver on the hype|disappointing in the light of all the publicity
+a complete disregard for personal space|uncomfortably intrusive
+an oddly aggressive approach to customer care|hostile to anyone asking for help
+a great deal of effort for very little reward|barely worth the trouble
+`);
+
+addPairs('C1', 'open', `
+a willingness to take risks|risky by design
+an almost obsessive attention to detail|detailed to the point of obsession
+a generous interpretation of the rules|flexible about the finer points
+a refusal to compromise|utterly uncompromising
+a fine line between chaos and order|on the verge of chaos
+a touch of nostalgia|distinctly nostalgic
+a sudden shift in perspective|strikingly different from this angle
+a very public change of heart|unexpectedly open to a change of heart
+an invitation to draw your own conclusions|wide open to interpretation
+a curious mixture of pride and embarrassment|both proud and slightly embarrassed
+a remarkable faith in human nature|remarkably trusting
+a hint of something going on behind the scenes|full of hints of a bigger story
+a slow build-up to a very brief moment|slow to start and quick to finish
+a taste for the dramatic|unashamedly theatrical
+an unexpected moment of recognition|hauntingly familiar
+a break with family tradition|unheard of in my family
+a surprising willingness to admit defeat|unexpectedly frank about failure
+a refusal to choose sides|careful to stay neutral
+a rather intimate glimpse into someone else’s life|almost uncomfortably intimate
+a healthy suspicion of experts|openly sceptical of expert advice
+a long-overdue conversation|long overdue
+a last-minute change of priorities|unexpectedly low on the list of priorities
+a fierce sense of loyalty|fiercely loyal to the original
+a preference for silence over small talk|ideal for anyone allergic to small talk
+a very particular idea of luxury|luxurious in a rather unusual way
+a reminder of how little we agree on|likely to divide opinion
+a challenge to everything I took for granted|at odds with everything I believed
+a sudden attack of doubt|enough to make me think twice
+a moment of shared embarrassment|embarrassing for everyone involved
+a vote of confidence in the next generation|optimistic about the next generation
+a gradual loss of control|increasingly unpredictable
+a rare opportunity to do absolutely nothing|perfectly suited to doing absolutely nothing
+a desire to make every second count|determined to fill every spare second
+a struggle between habit and curiosity|caught between the familiar and the new
+a chance to see the other side of the argument|hard to dismiss without a second thought
+a surprising degree of freedom|almost entirely up to you
+a good deal of unfinished business|far from settled
+an echo of a much earlier decision|haunted by the choices of the past
+a hint of friendly competition|competitive in the nicest possible way
+an unusual approach to the truth|open to more than one version of events
+`);
+
+addPairs('C1', 'wild', `
+a standing ovation from the cleaning staff|particularly popular with the cleaning staff
+a strongly worded letter from a pigeon|likely to offend the local pigeons
+an orchestra warming up in the wrong building|as clear as a concert heard through a wall
+a minor incident involving a revolving door|slightly hazardous in a revolving door
+a sense of duty usually reserved for royal weddings|fit for a minor royal wedding
+a perfectly legal quantity of glitter|just within the legal limit for glitter
+a treasure hunt organised by someone who lost the map|as challenging as a treasure hunt without a map
+a surprisingly moving tribute to the humble potato|unexpectedly touching for a potato
+a life-size portrait of the deputy manager|impossible to miss from reception
+a lost property office with a gift shop|impossible to tell from lost luggage
+a fierce debate over the last biscuit|as tense as a fight over the last biscuit
+a receipt long enough to write a novel on|longer than my weekly shopping receipt
+a highly trained team of volunteers in slippers|oddly professional for people in slippers
+an apology printed in six languages|sorry in six different languages
+the sudden arrival of a better idea|interrupted by a better idea
+a suspiciously well-informed taxi driver|better informed than the local taxi drivers
+a musical number nobody had rehearsed|almost in tune by the end
+a survival guide for first-time visitors|essential reading for nervous visitors
+a very convincing impression of a locked door|about as welcoming as a locked door
+a penguin with a demanding schedule|as busy as a penguin at feeding time
+a five-year plan drawn up on a napkin|ambitious for a plan drawn up at lunch
+a guided tour of the emergency exits|surprisingly informative about the exits
+a rather touching speech from the runner-up|more moving than the winner’s speech
+a public vote on what to have for lunch|unexpectedly democratic for a lunch break
+a grand opening for a very small cupboard|oddly grand for such a tiny space
+a collection of spoons with its own security guard|under unusually close guard for cutlery
+a touching belief in the power of sticky tape|held together by faith and sticky tape
+a completely unnecessary costume change|on its third outfit in ten minutes
+a weather forecast delivered as a love song|surprisingly romantic for a weather forecast
+a small but loyal following in my kitchen|wildly popular in my kitchen
+a round of applause for the automatic doors|worth applauding on the way out
+a private detective hired to find the remote|best investigated from the comfort of the sofa
+a tense negotiation with a vending machine|almost worth a fight over a packet of crisps
+a remarkable lack of interest from my cat|unlikely to distract a sleeping cat
+a polite request to stop being so polite|almost painfully polite
+a souvenir nobody could fit in a suitcase|too big for the journey home
+a committee set up to choose a shade of beige|remarkably beige even by committee standards
+a surprisingly generous offer from my little brother|good enough to tempt even my little brother
+a practical demonstration of how gravity works|firmly under the influence of gravity
+the quiet satisfaction of finding a matching lid|as satisfying as finding the right lid
+`);
+
+const whitePools = new Map(LEVEL_ORDER.map((level, index) => [
+    level, [...whiteCards.keys()].filter(key => LEVEL_ORDER.indexOf(whiteCards.get(key).level) <= index)
+]));
+function getWhitePoolForLevel(level = 'C1') {
+    return whitePools.get(level) || [];
+}
 const whiteCardIds = new Map(getWhitePoolForLevel().map((word, id) => [word, id]));
+function reading(base, prompt, gap = 0) {
+    return whiteCards.get(base)?.[prompt?.slots?.[gap] || 'view'] ?? base;
+}
 
 function getAllBlackCards() {
     return Object.values(blackCardDecks).flatMap(deck => deck.cards);
