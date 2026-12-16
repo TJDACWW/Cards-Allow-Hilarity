@@ -31,8 +31,9 @@ const server = createServer(async (req, res) => {
     if (path === '/favicon.ico') return res.writeHead(204).end();
     const match = /^\/rooms\/([A-Z2-9]{4})$/.exec(path);
     if (!match || req.method !== 'POST') return res.writeHead(404).end();
+    const { origin, host } = req.headers;
     if (req.headers['content-type'] !== 'application/json' ||
-        (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)) {
+        (origin && origin !== 'http://' + host && origin !== 'https://' + host)) {
         return res.writeHead(403).end();
     }
     try {

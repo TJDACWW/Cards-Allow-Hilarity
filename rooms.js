@@ -1,7 +1,30 @@
-// The classroom server marks the page it serves. Directly opened copies stay offline.
+// The classroom server marks its own pages. Secure static hosts (including
+// GitHub Pages) share Firebase rooms. Opening the file never contacts Firebase.
 const Rooms = (() => {
     const network = document.documentElement.hasAttribute('data-classroom');
     const client = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    if (!network && location.protocol === 'https:') {
+        let loading;
+        let service;
+        async function connect() {
+            loading ??= import('./firebase-rooms.mjs')
+                .then(module => module.connectFirebase(client, ROOM_LIFETIME))
+                .catch(error => {
+                    loading = null;
+                    throw error;
+                });
+            service = await loading;
+            return service;
+        }
+        return {
+            async read(code) { return (await connect()).read(code); },
+            async transact(code, change) { return (await connect()).transact(code, change); },
+            // enterGame always follows a successful read or transaction.
+            watch(code, player, render, onError) { return service.watch(code, player, render, onError); },
+            now: () => service?.now() ?? Date.now()
+        };
+    }
+
     const prefix = 'cah_review_v2_room_';
     let nowOffset = 0;
     let active = null;

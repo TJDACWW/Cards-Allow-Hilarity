@@ -2,22 +2,27 @@
 
 A multiplayer game for practising C1 Advanced review writing. There are 720 black cards across 12 themes, 2,016 printed words and phrases and a write-in card. Each theme has 30 one-gap prompts and 30 two-gap prompts.
 
-## Files for hosting
+## GitHub Pages and other HTTPS static sites
 
-The Node server needs nine files in the same folder. There is no build or package installation step.
+Use these nine files together in the published directory. There is no build step and the static site runs in the browser.
 
-- `server.mjs` runs the room service and serves the eight browser files below.
 - `index.html`, `styles.css` and `tailwind.css` provide the interface.
 - `app.js`, `cards.js` and `effects.js` handle play, content and effects.
-- `rooms.js` and `room-store.js` handle room updates, presence and expiry.
+- `rooms.js`, `room-store.js` and `firebase-rooms.mjs` handle multiplayer. Serve the module as JavaScript.
 
-The server only serves the browser files and room endpoint. Keep `README.md`, `tests/` and Git files out of the web root. Static hosting alone cannot synchronise different devices. Rooms live in one server process, so restarting it clears the games.
+Everyone opens the same HTTPS site. The host chooses **Create New Room** and shares the four-character code. Students enter their names and use **Join Room**. Rooms previously saved in one browser stay local. Create a fresh room after switching to Firebase.
 
-This version is for a trusted class. Players use names and room codes without accounts. Browsers receive the full room state, including hands, and send game updates. Public internet hosting would require a separate review of access and move validation.
+The static site loads the Firebase web SDK from `www.gstatic.com` on first use. It shares the `feelings-against-causes` Realtime Database but only stores games and connection records under `cardsAllowHilarity/rooms/<CODE>`. It never uses the other game's `rooms/<CODE>`. Both games share project quotas. Disconnected rooms become unavailable six hours after the last game update. Expiry does not delete database records.
 
-## Play on separate devices
+If Firebase denies access, check whether the existing rules allow this game's clients to read and write an individual room at the new path, including its connection records. Keep any rule changes scoped to that branch. Do not replace project-wide rules or open the database root.
 
-1. Run `node server.mjs --lan` from the project directory with Node.js 20 or newer.
+This game assumes a trusted class. It uses names and room codes without accounts. Clients receive the full room state, including hands, and submit game updates. Room codes do not authenticate players. Avoid sensitive information and review access controls before wider use.
+
+## Classroom server on a local network
+
+The optional server runs with Node.js 24 and no package installation. It uses the eight browser files above excluding `firebase-rooms.mjs`, plus `server.mjs`. Its rooms live in one process and are independent of Firebase. Restarting it clears its rooms.
+
+1. Select Node.js 24 (`nvm use` if installed through nvm) and run `node server.mjs --lan` from the project directory.
 2. Keep Terminal open. Everyone opens the same **Classroom address** printed there. If there are multiple addresses, choose the one for the Wi-Fi network shared by the class. The address starting with 127.0.0.1 only works on the host computer.
 3. Enter a name, choose **Create New Room** and share the four-character code. Students use different names and select **Join Room**. Two players can start. Three or more allow a choice of submissions.
 4. To finish, press Control-C in Terminal. Stopping the server clears its rooms.
@@ -26,7 +31,7 @@ Use a local network where devices can reach each other. Guest Wi-Fi may block co
 
 ## Try it on one computer
 
-Run `node server.mjs` for loopback-only play. Open the printed address in two or more fresh tabs. Create a room in one and join it from the others. Opening `index.html` directly also supports same-browser play where the browser shares local file storage between tabs.
+Run `npm start` or `node server.mjs` for loopback-only play. Open the printed address in two or more fresh tabs. Create a room in one and join it from the others. Opening `index.html` directly or using a plain HTTP static preview uses browser storage only. Tabs can share these rooms if the browser shares storage between them.
 
 ## Play a round
 
@@ -42,7 +47,7 @@ For a writing follow-up, ask students to reuse a winning sentence structure in t
 
 - `cards.js` contains 10 individual prompts per theme and 50 writing patterns with a tailored example for each theme. The 170 discussion questions cover opening hooks, specific evidence, balanced criticism, comparisons and recommendations. In mixed games, the draw favours patterns absent from the last 24 turns and deals all sentences before repeating one.
 - Use five underscores per playable gap. In `addFrame`, `{a}` and `{b}` are details supplied by the topic, such as a particular scene and its soundtrack. Only the underscores take player cards.
-- `app.js` handles gameplay and the interface. `rooms.js` synchronises changes. `room-store.js` handles room versions, presence and expiry. `server.mjs` serves only game assets and keeps classroom rooms in memory. Inactive rooms expire after six hours. File mode uses browser storage.
-- The game uses its own `cah_review_` storage keys. Saved sessions, themes and sound settings stay on the device. A browser refresh can rejoin the room. There are no hosted database credentials or external runtime dependencies.
-- Run `node --test tests/game.test.mjs` for local checks.
+- `app.js` handles gameplay and the interface. `rooms.js` selects the backend. The classroom server marks its pages with `data-classroom`, which takes priority over HTTPS. Local file and classroom modes work without the Firebase SDK.
+- The game uses its own `cah_review_` storage keys. Saved sessions, themes and sound settings stay on the device. A browser refresh can rejoin the room.
+- Run `npm test` or `node --test` on Node.js 24 for local checks. The server test uses a temporary loopback port. Tests do not connect to a live Firebase project.
 - The compiled stylesheet is included. When adding utility classes, rebuild it with Tailwind CSS 3.4.17 using `tailwindcss --content ./index.html,./app.js,./effects.js --minify -o tailwind.css`.

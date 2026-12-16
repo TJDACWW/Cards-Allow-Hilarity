@@ -18,13 +18,21 @@ let firstCard = null;
 
 function serverNow() { return Rooms.now(); }
 
+function reportRoomError(error, fallback) {
+    if (/permission[ _-]?denied/i.test(error?.code || '') || /permission[ _-]?denied/i.test(error?.message || '')) {
+        alert('Firebase denied access to this game. Ask the site owner to check read and write permissions for cardsAllowHilarity/rooms.');
+    } else {
+        alert(fallback);
+    }
+}
+
 function changeRoom(change) {
     const turn = latestRoomData?.turnId;
     return Rooms.transact(roomCode, data => {
         if (!data || !Object.hasOwn(data.players, myName) || data.turnId !== turn) return;
         return change(data);
-    }).catch(() => {
-        alert('Could not update the room. Check your connection and try again.');
+    }).catch(error => {
+        reportRoomError(error, 'Could not update the room. Check your connection and try again.');
         return { committed: false };
     });
 }
@@ -261,8 +269,8 @@ window.createRoom = async function() {
             }
         }
         throw Error('Room codes busy');
-    } catch {
-        alert('Could not create a room. Check your connection and browser storage.');
+    } catch (error) {
+        reportRoomError(error, 'Could not create a room. Check your connection and browser storage.');
     } finally { isActionBusy = false; }
 };
 
@@ -297,8 +305,8 @@ window.joinRoom = function() {
         if (!result.committed) return alert("Room not found! Check the 4-letter code.");
         isHost = result.data.host === myName;
         enterGame();
-    }).catch(() => {
-        alert("Could not join this room. Check your connection and room code.");
+    }).catch(error => {
+        reportRoomError(error, 'Could not join this room. Check your connection and room code.');
     }).finally(() => { isActionBusy = false; });
 };
 
@@ -703,7 +711,7 @@ function listenToRoom() {
                 renderHandFan();
             }
         }
-    });
+    }, error => reportRoomError(error, 'Room updates stopped. Check your connection and reload the page.'));
 }
 
 // ==========================================
