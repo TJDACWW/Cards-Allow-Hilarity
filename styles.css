@@ -242,3 +242,30 @@ button:focus-visible, summary:focus-visible { outline:3px solid var(--accent-tex
 }
 @media (max-height:720px) { .sample { display:none; } }
 @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+
+.mode-label {
+    display:block; font-size:.75rem; font-weight:700; text-transform:uppercase;
+    letter-spacing:.05em; color:var(--text-muted); margin-bottom:4px;
+}
+.mode-picker {
+    width:100%; min-height:46px; border-radius:12px; padding:8px 10px;
+    background:var(--bg-inset); color:var(--text-main); border:1px solid var(--border-panel);
+    font-size:1rem; font-weight:600;
+}
+.mode-picker option { background:var(--bg-page); color:var(--text-main); }
+.mode-picker:disabled { opacity:1; }
+#letterBrief { color:var(--text-muted); line-height:1.4; font-size:.91rem; margin-top:7px; }
+.christmas .sample div:first-child { background:#91243e; font-size:16px; }
+.christmas .sample div:last-child { background:#fff6dd; color:#194338; }
+.christmas .review-prompt {
+    border-color:#a5874d; background:linear-gradient(120deg,#0c201c,#090f11);
+}
+.christmas #blackCardText { font-family:Georgia,serif; font-weight:500; line-height:1.35; font-size:1.26rem; }
+.christmas #promptLabel { color:#fff6dd; background:#87233c; }
+.christmas #activeCategoryPill { color:#e7d2a8; }
+.christmas .mode-picker { border-color:#a5874d; }
+.christmas #levelToggleBtn { background:var(--bg-inset); color:var(--text-main); border-color:var(--border-panel); }
+
+#screen-room #letterBrief { max-width:none; }
+.christmas #levelToggleBtn:disabled { opacity:1; }
+.christmas .review-prompt .filled-gap { color:#ffdda1; }

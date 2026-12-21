@@ -18,7 +18,7 @@ let firstCard = null;
 let pendingWinner = null;
 let pendingAward = '';
 const SWAPS = 2;
-const EDITION = 3;
+const EDITION = 4;
 const drafts = new Map();
 
 function serverNow() { return Rooms.now(); }
@@ -92,8 +92,8 @@ const SPARES = 2;
 function toneCounts(keys) {
     const counts = Object.fromEntries(TONES.map(t => [t, 0]));
     for (const key of keys) {
-        const card = whiteCards.get(key);
-        if (card) counts[card.tone]++;
+        const tone = toneFor(key);
+        if (tone) counts[tone]++;
     }
     return counts;
 }
@@ -121,7 +121,7 @@ function takeCards(deck, pool, count, kept = [], returning = [], largeDeal = fal
         const weights = choices.map(t => (counts[t] ? 1 : 4) * (t === 'wild' ? 0.75 : 1));
         let ticket = Math.random() * weights.reduce((sum, w) => sum + w, 0);
         const tone = choices.find((t, i) => (ticket -= weights[i]) < 0) || choices[0];
-        const index = deck.findIndex(id => whiteCards.get(pool[id]).tone === tone);
+        const index = deck.findIndex(id => toneFor(pool[id]) === tone);
         if (index < 0) break;
         const [id] = deck.splice(index, 1);
         drawn.push(pool[id]);
@@ -132,11 +132,12 @@ function takeCards(deck, pool, count, kept = [], returning = [], largeDeal = fal
 }
 
 function drawUniqueCardsFromRoom(room, count, kept = [], returning = []) {
-    const pool = getWhitePoolForLevel(room.settings.levelLimit);
-    const seen = new Set(Object.values(room.hands || {}).flat().map(word => whiteCardIds.get(word)));
+    const pool = poolFor(room.settings);
+    const ids = idsFor(room.settings);
+    const seen = new Set(Object.values(room.hands || {}).flat().map(word => ids.get(word)));
     const deck = [];
     for (const entry of room.deck || []) {
-        const id = typeof entry === 'string' ? whiteCardIds.get(entry) : entry;
+        const id = typeof entry === 'string' ? ids.get(entry) : entry;
         if (!Number.isInteger(id) || !pool[id] || seen.has(id)) continue;
         deck.push(id);
         seen.add(id);
@@ -155,8 +156,18 @@ const recognitions = {
     subtlety: ['Subtlety', 'Master of subtlety']
 };
 
-function achievements(players) {
-    return Object.entries(recognitions).flatMap(([key, [, title]]) => {
+const letterAwards = {
+    wit: recognitions.wit, humour: recognitions.humour, originality: recognitions.originality,
+    understatement: ['Understatement', 'Master of understatement'],
+    boast: ['Humblebrag', 'Modesty champion'],
+    warmth: ['Christmas spirit', 'Heart of Christmas']
+};
+function awardsFor(settings) {
+    return isLetter(settings) ? letterAwards : recognitions;
+}
+
+function achievements(players, awards = recognitions) {
+    return Object.entries(awards).flatMap(([key, [, title]]) => {
         const count = player => Number(players[player].awards?.[key]) || 0;
         const names = Object.keys(players);
         const best = Math.max(0, ...names.map(count));
@@ -185,7 +196,7 @@ function finaliseTurnResultsInData(roomData) {
         roomData.players[jPickName].score = (roomData.players[jPickName].score || 0) + 5;
         judgeWinner = { name: jPickName, word: submissions[jPickName].word };
         const key = roomData.judgeAward;
-        if (Object.hasOwn(recognitions, key)) {
+        if (Object.hasOwn(awardsFor(roomData.settings), key)) {
             const awards = roomData.players[jPickName].awards ||= {};
             awards[key] = (awards[key] || 0) + 1;
             judgeWinner.award = key;
@@ -226,7 +237,7 @@ function finaliseTurnResultsInData(roomData) {
 // ==========================================
 // SESSION, PRESENCE, THEME & SOUND
 // ==========================================
-const SESSION_KEY = 'cah_review_v3_session';
+const SESSION_KEY = 'cah_review_v4_session';
 
 function saveSession(name, code) {
     const saved = JSON.stringify({ name, code });
@@ -283,6 +294,7 @@ function initApp() {
     let savedTheme = 'slate';
     try { savedTheme = localStorage.getItem('cah_review_v2_theme') || 'slate'; } catch(e){}
     applyTheme(savedTheme);
+    previewMode(document.getElementById('newGameMode').value);
 
     const soundOn = initSoundPreference();
     document.getElementById('soundToggleBtn').innerText = soundOn ? '🔊' : '🔇';
@@ -313,6 +325,32 @@ if (document.readyState === 'loading') {
 // ==========================================
 // LOBBY, SETTINGS & PRESENCE RESCUE
 // ==========================================
+function modeSettings(mode, current = {}) {
+    const christmas = mode === 'christmas';
+    return {
+        mode: christmas ? 'christmas' : 'reviews',
+        levelLimit: christmas ? 'C1+' : current.reviewLevel || 'C1',
+        reviewLevel: isLetter(current) ? current.reviewLevel || 'C1' : current.levelLimit || 'C1',
+        useAllBlackCards: christmas || !!current.reviewMix,
+        reviewMix: isLetter(current) ? !!current.reviewMix : !!current.useAllBlackCards
+    };
+}
+
+window.previewMode = function(mode) {
+    const christmas = mode === 'christmas';
+    document.getElementById('bodyRoot').classList.toggle('christmas', christmas);
+    document.getElementById('samplePrompt').textContent = christmas ? 'We’re so proud of…' : 'Five stars for…';
+    document.getElementById('sampleAnswer').textContent = christmas ? 'a goose with diplomatic immunity' : 'a rare moment of honesty';
+    document.getElementById('tagline').textContent = christmas
+        ? 'Write the family Christmas letter. Make the relatives talk.'
+        : 'Finish the review. Win over the judge.';
+};
+
+window.changeGameMode = function(mode) {
+    if (!isHost || latestRoomData?.phase !== 'lobby') return;
+    return updateSettings(modeSettings(mode, latestRoomData.settings));
+};
+
 window.createRoom = async function() {
     if (isActionBusy) return;
     myName = sanitizeName(document.getElementById('playerName').value);
@@ -326,8 +364,7 @@ window.createRoom = async function() {
                 host: myName,
                 phase: 'lobby',
                 settings: {
-                    levelLimit: 'C1',
-                    useAllBlackCards: false,
+                    ...modeSettings(document.getElementById('newGameMode').value),
                     rounds: 3,
                     handSize: 7,
                     timerEnabled: false,
@@ -419,7 +456,7 @@ window.adjustSetting = function(key, delta) {
     if (key === 'rounds') s.rounds = Math.min(10, Math.max(1, (s.rounds || 3) + delta));
     else if (key === 'handSize') s.handSize = Math.min(7, Math.max(5, (s.handSize || 7) + delta));
     else if (key === 'timerSeconds') s.timerSeconds = Math.min(120, Math.max(30, (s.timerSeconds || 60) + delta));
-    updateSettings(s);
+    updateSettings({ [key]: s[key] });
 };
 
 window.toggleTimerSetting = function() {
@@ -430,6 +467,7 @@ window.toggleTimerSetting = function() {
 
 window.toggleLevelLimit = function() {
     if(!isHost || !latestRoomData || latestRoomData.phase !== 'lobby') return;
+    if (isLetter(latestRoomData.settings)) return;
     const cur = latestRoomData.settings?.levelLimit || 'C1';
     const nextIdx = (LEVEL_ORDER.indexOf(cur) + 1) % LEVEL_ORDER.length;
     updateSettings({ levelLimit: LEVEL_ORDER[nextIdx] });
@@ -506,10 +544,21 @@ function listenToRoom() {
         document.getElementById('settingHandVal').innerText = settings.handSize || 7;
         document.getElementById('settingTimerVal').innerText = formatSeconds(settings.timerSeconds || 60);
         
+        const christmas = isLetter(settings);
+        const picker = document.getElementById('roomGameMode');
+        picker.value = christmas ? 'christmas' : 'reviews';
+        picker.disabled = !isHost || data.phase !== 'lobby';
+        document.getElementById('bodyRoot').classList.toggle('christmas', christmas);
+        document.getElementById('letterBrief').hidden = !christmas;
+        document.getElementById('promptLabel').innerText = christmas ? 'Round robin' : 'Scenario';
+        document.getElementById('discussionTitle').innerText = christmas ? 'Discuss the letter' : 'Discuss the review';
+        document.getElementById('deckLabel').innerText = christmas ? 'Newsletter sections' : 'Scenario Deck';
+        document.getElementById('gameFooter').innerText = christmas ? 'C1+ · Christmas round robin' : 'B2 & C1 · Review writing';
         const lvl = settings.levelLimit || 'C1';
         const lvlBtn = document.getElementById('levelToggleBtn');
-        const lvlPoolSize = getWhitePoolForLevel(lvl).length.toLocaleString('en-GB');
+        const lvlPoolSize = poolFor(settings).length.toLocaleString('en-GB');
         lvlBtn.innerText = lvl;
+        lvlBtn.disabled = christmas || !isHost;
         document.getElementById('levelLimitDesc').innerText = `${lvlPoolSize} printed cards`;
         lvlBtn.classList.toggle('opacity-70', !isHost);
         lvlBtn.classList.toggle('pointer-events-none', !isHost);
@@ -520,7 +569,7 @@ function listenToRoom() {
         dBtn.className = allCardsMode
             ? "px-2.5 py-1.5 rounded-lg font-black text-[11px] uppercase tracking-wide border transition bg-emerald-600 border-emerald-500 text-white"
             : "px-2.5 py-1.5 rounded-lg font-black text-[11px] uppercase tracking-wide border transition theme-panel";
-        document.getElementById('deckModeDesc').innerText = allCardsMode ? 'Use all scenario cards' : 'Vote 1 of 3 themes';
+        document.getElementById('deckModeDesc').innerText = allCardsMode ? (christmas ? 'Mix all four sections' : 'Use all scenario cards') : 'Vote 1 of 3 themes';
         dBtn.classList.toggle('opacity-70', !isHost);
         dBtn.classList.toggle('pointer-events-none', !isHost);
 
@@ -615,10 +664,10 @@ function listenToRoom() {
         document.getElementById('judgeOfflineTag').classList.toggle('hidden', !judgeOffline);
 
         const catPill = document.getElementById('activeCategoryPill');
-        if (data.selectedCategory && data.selectedCategory !== 'ALL' && blackCardDecks[data.selectedCategory]) {
-            catPill.innerText = blackCardDecks[data.selectedCategory].title;
+        if (data.selectedCategory && data.selectedCategory !== 'ALL' && decksFor(settings)[data.selectedCategory]) {
+            catPill.innerText = decksFor(settings)[data.selectedCategory].title;
         } else {
-            catPill.innerText = blackCardDecks[data.blackCard.topic]?.title || 'All themes';
+            catPill.innerText = decksFor(settings)[data.blackCard.topic]?.title || 'All themes';
         }
 
         if (displayedTurnId !== data.turnId) {
@@ -704,8 +753,8 @@ function listenToRoom() {
                 if (jWin) {
                     document.getElementById('judgeResultBlock').classList.remove('hidden');
                     const recognition = document.getElementById('winningWordText');
-                    recognition.hidden = !Object.hasOwn(recognitions, jWin.award);
-                    recognition.textContent = recognition.hidden ? '' : '★ ' + recognitions[jWin.award][0];
+                    recognition.hidden = !Object.hasOwn(awardsFor(settings), jWin.award);
+                    recognition.textContent = recognition.hidden ? '' : '★ ' + awardsFor(settings)[jWin.award][0];
                     document.getElementById('winningSummaryLine').innerHTML = `<span class="text-emerald-500">${escHtml(jWin.name || '')}</span> wins 5 points!`;
                 } else {
                     document.getElementById('judgeResultBlock').classList.add('hidden');
@@ -734,7 +783,7 @@ function listenToRoom() {
                         lastCelebratedTurnId = data.turnId;
                         const splash = pickRandomWinnerSplash();
                         splashBanner.className = `bg-gradient-to-r ${splash.gradient} font-black text-sm tracking-wide py-2 px-3 rounded-xl shadow-lg animate-bounce`;
-                        splashBanner.innerText = (wonJudge && wonCrowdMajority) ? "👑 DOUBLE WINNER! 👑" : splash.title;
+                        splashBanner.innerText = (wonJudge && wonCrowdMajority) ? "👑 DOUBLE WINNER! 👑" : christmas ? (wonJudge ? 'Judge’s choice!' : 'Crowd favourite!') : splash.title;
                         splashSub.innerText = `You earned +${totalPtsWon} points this turn!`;
                         playSfxWinSplash();
                         triggerSingleCelebrationEffect();
@@ -904,7 +953,7 @@ function renderCategoryVoteView(data) {
         lockBtn.classList.add('hidden');
 
         tieCandidates.forEach(catId => {
-            const deck = blackCardDecks[catId];
+            const deck = decksFor(data.settings)[catId];
             if (!deck) return;
             const count = Object.values(votes).filter(v => v === catId).length;
 
@@ -926,14 +975,14 @@ function renderCategoryVoteView(data) {
         return;
     }
 
-    eyebrow.innerText = "Choose Scenario Theme";
-    title.innerText = "Vote for a Category";
+    eyebrow.innerText = isLetter(data.settings) ? "Christmas round robin" : "Choose Scenario Theme";
+    title.innerText = isLetter(data.settings) ? "Choose a newsletter section" : "Vote for a Category";
     sub.innerText = myVote
         ? `Vote recorded! Waiting for others (${totalVotesCast}/${onlinePlayers.length})...`
         : `Pick 1 of these 3 decks (${totalVotesCast}/${onlinePlayers.length} voted):`;
 
     choices.forEach(catId => {
-        const deck = blackCardDecks[catId];
+        const deck = decksFor(data.settings)[catId];
         if (!deck) return;
         const count = Object.values(votes).filter(v => v === catId).length;
         const isMyVote = (myVote === catId);
@@ -1026,9 +1075,10 @@ window.startGame = function() {
         const allNames = Object.keys(players).sort((a, b) => (players[a].joinedAt || 0) - (players[b].joinedAt || 0));
         const settings = roomData.settings || { levelLimit: 'C1', useAllBlackCards: false, rounds: 3, handSize: 7, timerEnabled: false, timerSeconds: 60 };
         const handSize = settings.handSize = Math.max(5, Math.min(7, settings.handSize || 7));
-        if (!LEVEL_ORDER.includes(settings.levelLimit)) settings.levelLimit = 'B2';
+        if (isLetter(settings)) settings.levelLimit = 'C1+';
+        else if (!LEVEL_ORDER.includes(settings.levelLimit)) settings.levelLimit = 'B2';
         
-        const pool = getWhitePoolForLevel(settings.levelLimit || 'C1');
+        const pool = poolFor(settings);
         const deck = shuffleArray(pool.keys());
         if (deck.length < allNames.length * (handSize - 1) + TONES.length * SPARES) return;
         const largeDeal = allNames.length * 2 + SPARES > pool.length / TONES.length;
@@ -1059,14 +1109,14 @@ window.startGame = function() {
             roomData.categoryChoices = null;
             launchFirstTurnWithCategory(roomData, 'ALL');
         } else {
-            roomData.categoryChoices = shuffleArray(Object.keys(blackCardDecks)).slice(0, 3);
+            roomData.categoryChoices = shuffleArray(Object.keys(decksFor(settings))).slice(0, 3);
             roomData.selectedCategory = null;
             roomData.phase = 'category_vote';
         }
         return roomData;
     }).then((res) => {
         if (!res.committed && getOnlinePlayers(latestRoomData || {}).length >= 2) {
-            alert('Choose a higher vocabulary level or fewer cards per hand for this many players.');
+            alert('Try fewer cards per hand or split the class into smaller rooms.');
         } else if (!res.committed) {
             alert("Wait for at least 2 online players before starting!");
         }
@@ -1107,7 +1157,7 @@ function showActiveHandUI() {
     const second = changesForm ? 'Same cards, new wording. Choose another for gap two.' : 'Choose another card for gap two';
     document.getElementById('handPrompt').textContent = pair
         ? (firstCard ? second : 'Pick a card for the first gap')
-        : 'Pick a card to preview your review';
+        : isLetter(latestRoomData.settings) ? 'Pick a card to preview your letter' : 'Pick a card to preview your review';
     submit.textContent = pair ? (firstCard ? 'Submit both' : 'Fill first gap') : 'Submit';
     submit.disabled = !input.value.trim();
     document.getElementById('submittedState').classList.add('hidden');
@@ -1216,7 +1266,7 @@ window.exchangeSelectedCard = function() {
         if (drawn.length === 0) return;
 
         hand[idx] = drawn[0];
-        remainingDeck.push(whiteCardIds.get(targetCard));
+        remainingDeck.push(idsFor(roomData.settings).get(targetCard));
         roomData.hands[myName] = hand;
         roomData.deck = remainingDeck;
         if (!roomData.exchanged) roomData.exchanged = {};
@@ -1487,7 +1537,7 @@ function renderJudgeView(data) {
         fillSentence(document.getElementById('chosenEntry'), data.blackCard, submissions[pendingWinner].phrases);
         const choices = document.getElementById('awardChoices');
         choices.replaceChildren();
-        for (const [key, [label]] of Object.entries(recognitions)) {
+        for (const [key, [label]] of Object.entries(awardsFor(data.settings))) {
             const button = document.createElement('button');
             button.type = 'button';
             button.textContent = label;
@@ -1574,7 +1624,7 @@ window.resolveWithoutJudge = function() {
 };
 
 window.judgePickWinner = function(winnerName, award = '') {
-    if (award && !Object.hasOwn(recognitions, award)) return;
+    if (award && !Object.hasOwn(awardsFor(latestRoomData?.settings), award)) return;
     if (isActionBusy) return;
     playSfxSelect();
     isActionBusy = true;
@@ -1631,7 +1681,7 @@ window.nextTurn = function() {
             );
             drawn.forEach((word, i) => {
                 hand[hand.indexOf(spent[i])] = word;
-                remainingDeck.push(whiteCardIds.get(spent[i]));
+                remainingDeck.push(idsFor(roomData.settings).get(spent[i]));
             });
             roomData.deck = remainingDeck;
         });
@@ -1668,12 +1718,13 @@ window.nextTurn = function() {
 };
 
 function renderLeaderboard(players) {
+    const awards = awardsFor(latestRoomData.settings);
     const list = document.getElementById('finalLeaderboard');
     const score = name => Number(players[name].score) || 0;
     const sorted = Object.keys(players).sort((a, b) => score(b) - score(a));
     list.innerHTML = sorted.map(name => {
         const rank = sorted.findIndex(other => score(other) === score(name)) + 1;
-        const counts = Object.entries(recognitions).flatMap(([key, [label]]) => {
+        const counts = Object.entries(awards).flatMap(([key, [label]]) => {
             const n = Number(players[name].awards?.[key]) || 0;
             return n > 0 ? [label + ' × ' + n] : [];
         });
@@ -1684,10 +1735,10 @@ function renderLeaderboard(players) {
         </li>`;
     }).join('');
     const honours = document.getElementById('honours');
-    const results = achievements(players);
+    const results = achievements(players, awards);
     honours.hidden = !results.length;
     honours.innerHTML = '<h3>Judge’s awards</h3>' + results.map(({ key, title, names, best }) =>
-        `<div class="honour"><div><b>${title}</b><small>${recognitions[key][0]} × ${best}</small></div>
+        `<div class="honour"><div><b>${title}</b><small>${awards[key][0]} × ${best}</small></div>
         <strong>${names.map(escHtml).join(' &amp; ')}</strong></div>`
     ).join('');
 }

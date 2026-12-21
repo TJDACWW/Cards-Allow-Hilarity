@@ -5,7 +5,7 @@ import { roomRequest, ROOM_LIFETIME } from './room-store.js';
 
 // Serve just the app. Repository files and other workspace contents stay private.
 const assets = new Map();
-for (const name of ['index.html', 'styles.css', 'tailwind.css', 'cards.js', 'effects.js', 'room-store.js', 'rooms.js', 'app.js']) {
+for (const name of ['index.html', 'styles.css', 'tailwind.css', 'cards.js', 'christmas.js', 'effects.js', 'room-store.js', 'rooms.js', 'app.js']) {
     let source = readFileSync(new URL(name, import.meta.url), 'utf8');
     if (name === 'index.html') source = source.replace('<html ', '<html data-classroom ');
     const type = name.endsWith('.html') ? 'text/html' : name.endsWith('.css') ? 'text/css' : 'text/javascript';

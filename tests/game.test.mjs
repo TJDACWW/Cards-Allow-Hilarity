@@ -16,7 +16,7 @@ function game(room = {}, name = 'Jo') {
         now: Date.now,
         async transact(code, change) { return { committed: !!change(room) }; }
     };
-    return runInNewContext(read('cards.js') + '\n' + read('app.js') + `
+    return runInNewContext(read('cards.js') + '\n' + read('christmas.js') + '\n' + read('app.js') + `
         latestRoomData = fixture;
         myName = playerName;
         roomCode = "ABCD";
@@ -24,7 +24,7 @@ function game(room = {}, name = 'Jo') {
         ({
             window, input: document.getElementById('customAnswer'), blackCardDecks, getAllBlackCards, gapCount, drawBlackCard,
             getWhitePoolForLevel, drawUniqueCardsFromRoom, WRITE_IN, whiteCards, reading, TONES, LEVEL_ORDER, achievements,
-            getEligibleCrowdVoters, finaliseTurnResultsInData,
+            getEligibleCrowdVoters, finaliseTurnResultsInData, letterDecks, letterPool, toneFor, poolFor, awardsFor,
             swap(base) {
                 selectedBaseCard = base;
                 window.exchangeSelectedCard();
@@ -121,7 +121,7 @@ test('a saved room using sentence history still skips previously played cards', 
 });
 
 function checkPrintedCards(room, api) {
-    const pool = api.getWhitePoolForLevel(room.settings.levelLimit);
+    const pool = api.poolFor(room.settings);
     const held = Object.values(room.hands).flat().filter(word => word !== api.WRITE_IN);
     assert.ok(room.deck.every(Number.isInteger));
     const all = held.concat(room.deck.map(id => pool[id]));
@@ -147,7 +147,7 @@ test('all levels deal hands of 5–7 with one write-in and every printed card ac
 
 function checkBalance(hand, api) {
     const counts = Object.fromEntries(api.TONES.map(t => [t, 0]));
-    for (const id of hand.slice(0, -1)) counts[api.whiteCards.get(id).tone]++;
+    for (const id of hand.slice(0, -1)) counts[api.toneFor(id)]++;
     assert.equal(hand.at(-1), api.WRITE_IN);
     assert.ok(counts.praise && counts.criticism && counts.open);
     if (hand.length >= 6) assert.ok(counts.wild);
@@ -396,6 +396,60 @@ test('large B2 and C1 classes keep balanced hands right up to the reserve', asyn
                 api.window.nextTurn();
                 await flush();
             }
+        }
+    }
+});
+
+test('Christmas has four sections and a separate balanced bank of printable noun phrases', () => {
+    const api = game();
+    const cards = Object.values(api.letterDecks).flatMap(d => d.cards);
+    assert.equal(Object.keys(api.letterDecks).length, 4);
+    assert.equal(new Set(cards.map(c => c.text)).size, 80);
+    assert.equal(new Set(cards.map(c => c.tip)).size, 80);
+    assert.equal(new Set(api.letterPool).size, 160);
+    for (const tone of api.TONES) assert.equal(api.letterPool.filter(k => api.toneFor(k) === tone).length, 40);
+    for (const key of api.letterPool) {
+        assert.ok(!api.whiteCards.has(key) && key.length <= 80 && key.trim() === key, key);
+        assert.doesNotMatch(key, /[|_]|  /);
+    }
+    for (const deck of Object.values(api.letterDecks)) {
+        assert.equal(deck.cards.length, 20);
+        for (const n of [1,2]) assert.ok(deck.cards.some(c => c.slots.length === n));
+        for (const card of deck.cards) {
+            assert.match(card.tip, /^[A-Z].*[?.]$/);
+            assert.ok([1,2].includes(api.gapCount(card)));
+            assert.equal(api.gapCount(card), card.slots.length);
+            assert.doesNotMatch(card.text.replaceAll('_____', 'detail'), /[|_{}\[\]]|  /);
+            card.slots.forEach((slot, i) => {
+                assert.equal(slot, 'idea');
+                for (const key of api.letterPool) assert.equal(api.reading(key, card, i), key);
+            });
+        }
+    }
+});
+
+test('Christmas keeps all 160 cards balanced through repeated plays and draws 80 distinct prompts', async () => {
+    for (const size of [5,6,7]) {
+        const room = lobby(size);
+        Object.assign(room.settings, { mode: 'christmas', levelLimit: 'B2', rounds: 100 });
+        const api = game(room);
+        api.window.startGame();
+        assert.equal(room.settings.levelLimit, 'C1+');
+        const seen = new Set();
+        for (let i = 0; i < 80; i++) {
+            assert.equal(room.phase, 'playing');
+            assert.ok(api.letterDecks[room.blackCard.topic]);
+            assert.ok(!seen.has(room.blackCard.text));
+            seen.add(room.blackCard.text);
+            room.submissions = {};
+            for (const [name, hand] of Object.entries(room.hands)) {
+                checkBalance(hand, api);
+                if (name !== room.judge) room.submissions[name] = {bases: hand.slice(0, room.blackCard.slots.length)};
+            }
+            checkPrintedCards(room, api);
+            room.phase = 'round_end';
+            api.window.nextTurn();
+            await flush();
         }
     }
 });

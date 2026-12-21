@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Cards Allow Hilarity</title>
     <link rel="stylesheet" href="tailwind.css">
-    <link rel="stylesheet" href="styles.css?v=3">
+    <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body id="bodyRoot" data-theme="slate" class="font-sans flex flex-col justify-between overflow-x-hidden">
 
@@ -45,9 +45,9 @@
         <!-- SCREEN: LOBBY -->
         <div id="screen-lobby" class="w-full space-y-3 my-auto">
             <div class="opening">
-                <div class="sample" aria-hidden="true"><div>Five stars for…</div><div>a rare moment of honesty</div></div>
+                <div class="sample" aria-hidden="true"><div id="samplePrompt">Five stars for…</div><div id="sampleAnswer">a rare moment of honesty</div></div>
                 <h2>Cards Allow Hilarity</h2>
-                <p>Finish the review. Win over the judge.</p>
+                <p id="tagline">Finish the review. Win over the judge.</p>
             </div>
             <div class="theme-panel border p-4 sm:p-5 rounded-3xl shadow-xl space-y-3.5">
                 <div>
@@ -55,6 +55,13 @@
                     <input type="text" id="playerName" maxlength="16" class="w-full h-12 px-4 rounded-xl theme-inset border theme-text text-base focus:outline-none font-semibold" placeholder="e.g., Oliver" autocomplete="off" autocorrect="off">
                 </div>
                 
+                <div>
+                    <label class="mode-label" for="newGameMode">Game to host</label>
+                    <select class="mode-picker" id="newGameMode" onchange="previewMode(this.value)">
+                        <option value="reviews">Reviews · B2 / C1</option>
+                        <option value="christmas">Christmas round robin · C1+</option>
+                    </select>
+                </div>
                 <button onclick="createRoom()" class="w-full h-12 theme-btn-primary font-extrabold rounded-xl shadow-lg transition card-press flex items-center justify-center text-sm sm:text-base">
                     Create New Room
                 </button>
@@ -75,9 +82,10 @@
                 </button>
                 <details class="instructions">
                     <summary>How to play</summary>
+                    <p>In Christmas round robin, you’re writing the family’s annual letter to friends and relatives. Slip an unlikely detail into an otherwise perfectly respectable update.</p>
                     <p>Two can play. With three or more, the judge gets a choice. Everyone joins with a different name.</p>
-                    <p>Pick one card per gap. Tap to preview, edit if you like, or swap up to twice per turn. Unused cards stay with you. The wording changes to fit each gap.</p>
-                    <p>The judge picks a winner for 5 points and can give one optional award. Vote for someone else’s review for the crowd prize of 3 points, or 1 each in a tie.</p>
+                    <p>Pick one card per gap. Tap to preview, edit if you like, or swap up to twice per turn. Unused cards stay with you. In Reviews, the wording adapts to the gap.</p>
+                    <p>The judge picks a winner for 5 points and can give one optional award. Vote for someone else’s entry for the crowd prize of 3 points, or 1 each in a tie.</p>
                     <p>Everyone judges once per round. Most points wins. Award leaders can share a title.</p>
                 </details>
             </div>
@@ -111,6 +119,14 @@
                         <span id="hostSettingsHint" class="text-[10px] theme-muted font-semibold">Host only</span>
                     </div>
 
+                    <div>
+                        <label class="mode-label" for="roomGameMode">Game</label>
+                        <select class="mode-picker" id="roomGameMode" onchange="changeGameMode(this.value)">
+                            <option value="reviews">Reviews · B2 / C1</option>
+                            <option value="christmas">Christmas round robin · C1+</option>
+                        </select>
+                        <p id="letterBrief" hidden>Write the annual family letter to friends and relatives. Make this year sound wonderful, whatever actually happened.</p>
+                    </div>
                     <div class="flex justify-between items-center text-xs sm:text-sm">
                         <div>
                             <p class="font-bold theme-text">Vocabulary</p>
@@ -123,7 +139,7 @@
 
                     <div class="flex justify-between items-center text-xs sm:text-sm pt-1.5 border-t border-black/10">
                         <div>
-                            <p class="font-bold theme-text">Scenario Deck</p>
+                            <p class="font-bold theme-text" id="deckLabel">Scenario Deck</p>
                             <p id="deckModeDesc" class="text-[10px] theme-muted">Vote 1 of 3 themes</p>
                         </div>
                         <button id="deckModeToggleBtn" onclick="toggleDeckMode()" class="px-2.5 py-1.5 rounded-lg font-black text-[11px] uppercase tracking-wide border transition theme-panel">
@@ -226,7 +242,7 @@
                 <div class="review-prompt bg-zinc-950 border-2 border-zinc-800 p-3.5 sm:p-4 rounded-2xl shadow-2xl">
                     <div class="flex justify-between items-center mb-1.5 gap-2 flex-wrap">
                         <div class="flex items-center gap-1.5">
-                            <span class="text-[10px] uppercase font-black tracking-widest bg-zinc-800 text-zinc-200 px-2.5 py-0.5 rounded-full">Scenario</span>
+                            <span class="text-[10px] uppercase font-black tracking-widest bg-zinc-800 text-zinc-200 px-2.5 py-0.5 rounded-full" id="promptLabel">Scenario</span>
                             <span id="activeCategoryPill" class="text-[10px] font-bold text-zinc-400"></span>
                         </div>
                         <span id="judgeExpectedBadge" class="hidden text-[10px] uppercase font-black tracking-wider px-2.5 py-0.5 rounded-full border"></span>
@@ -323,7 +339,7 @@
                 </div>
 
                 <details id="discussion" class="instructions">
-                    <summary>Discuss the review</summary>
+                    <summary id="discussionTitle">Discuss the review</summary>
                     <p id="reviewTip"></p>
                 </details>
 
@@ -356,14 +372,15 @@
 
     </main>
 
-    <footer class="w-full text-center safe-bottom text-[10px] font-semibold theme-muted opacity-70 shrink-0 relative z-10">
-        B2 &amp; C1 · Review writing
+    <footer id="gameFooter" class="w-full text-center safe-bottom text-[10px] font-semibold theme-muted opacity-70 shrink-0 relative z-10">
+        Reviews · B2 / C1 &nbsp; · &nbsp; Christmas round robin · C1+
     </footer>
 
-    <script src="cards.js?v=3"></script>
+    <script src="cards.js?v=4"></script>
+    <script src="christmas.js?v=4"></script>
     <script src="effects.js"></script>
     <script src="room-store.js"></script>
     <script src="rooms.js"></script>
-    <script src="app.js?v=3"></script>
+    <script src="app.js?v=4"></script>
 </body>
 </html>

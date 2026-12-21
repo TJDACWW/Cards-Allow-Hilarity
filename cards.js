@@ -1488,8 +1488,29 @@ function getAllBlackCards() {
     return Object.values(blackCardDecks).flatMap(deck => deck.cards);
 }
 
+function isLetter(settings) {
+    return settings?.mode === 'christmas';
+}
+
+function decksFor(settings) {
+    return isLetter(settings) ? letterDecks : blackCardDecks;
+}
+
+function poolFor(settings) {
+    return isLetter(settings) ? letterPool : getWhitePoolForLevel(settings?.levelLimit);
+}
+
+function idsFor(settings) {
+    return isLetter(settings) ? letterIds : whiteCardIds;
+}
+
+function toneFor(key) {
+    return (whiteCards.get(key) || letterWhites.get(key))?.tone;
+}
+
 function getBlackCardsForRoom(room) {
-    return blackCardDecks[room.selectedCategory]?.cards || getAllBlackCards();
+    const decks = decksFor(room.settings);
+    return decks[room.selectedCategory]?.cards || Object.values(decks).flatMap(deck => deck.cards);
 }
 
 // Only send the current sentence and a compact history of deck positions to
