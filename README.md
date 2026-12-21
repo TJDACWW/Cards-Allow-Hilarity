@@ -5,9 +5,9 @@
 A multiplayer classroom game with two writing modes. Choose **Game to host** before creating a room, or change **Game** in Room Settings before starting. Guests join with the code and get the host’s selection automatically.
 
 - **Reviews · B2 / C1** includes 720 prompts across 12 themes and 320 printed cards with two wordings each. Each theme has 30 one-gap and 30 two-gap prompts.
-- **Christmas round robin · C1+** is the annual family newsletter sent to friends and relatives. It has 80 one- and two-gap prompts and 160 separate white cards. Mix all four sections by default or vote on one of three. Each white card is a noun phrase so it can go in either gap. The seasonal vocabulary level is fixed.
+- **Christmas round robin · C1+** is the annual family newsletter sent to friends and relatives. It has 80 one- and two-gap prompts and 160 separate white cards. Mix all four sections by default or vote on one of three. Each white card has three readings. The same hand can describe what happened, name a person or thing, or describe an action. The seasonal vocabulary level is fixed.
 
-For example, “Our youngest came home with a certificate for **a minor breach of the peace during Silent Night**. We understand it’s the first time the school has felt the need to issue one.”
+For example, “Our youngest came home with a certificate for **disturbing the peace during Silent Night**. We understand it’s the first time the school has felt the need to issue one.”
 
 **Upgrading from an earlier version?** Refresh the page on every device and create a fresh room. Earlier clients don’t know about the new deck. The Firebase path and record format are unchanged.
 
@@ -46,8 +46,8 @@ Run `npm start` or `node server.mjs` for loopback-only play. Open the printed ad
 
 1. Set the rounds, hand size and optional timer. In Reviews, B2 gives 160 printed cards. C1 adds 160 more. The level setting controls answer vocabulary. Both levels share the review prompts. The host can mix all 12 themes or offer a vote on three. The first judge settles a tie.
 2. Everyone except the judge picks a card. You can use the words as dealt, edit them or write your own phrase of up to 80 characters. Restore returns an edit to the printed wording. You can swap two printed cards per turn. The write-in stays available.
-3. For two gaps, fill the first and then choose a different card. Change first card lets you revise before submission. The preview and drafts stay on your device until you submit. A reload loses unsubmitted edits.
-4. The judge and other players read the completed entries. The judge picks a winner, can add one optional recognition and confirms. The choice earns five points. The other players can vote for someone else’s entry. A crowd favourite earns three points, or one each in a tie. With three players and both writers voting, each writer receives the tie point.
+3. For two gaps, fill the first and then choose a different card. Change first card lets you revise before submission. If both gaps take the same form you can reverse them to try the other punchline. The preview and drafts stay on your device until you submit. A reload loses unsubmitted edits.
+4. The judge and other players read the completed entries. The judge picks a winner, can add one optional recognition and confirms. The choice earns five points. The other players can vote for someone else’s entry. A crowd favourite earns three points, or one each in a tie. Only players with two or more other entries to choose from get a ballot. If there are two entries and no independent voters, each writer gets the usual tie point automatically. A sole entry is eligible for the judge’s points only.
 5. The judge passes the role. Everyone judges once per round. Open **Discuss the review** or **Discuss the letter** for an optional writing question. A timer only limits the writing stage.
 6. The leaderboard ranks players by score. The highest non-zero count in each award category earns a title, shared in a tie. Both games offer wit, humour and originality. Reviews adds eloquence, savage criticism and subtlety. Christmas adds understatement, humblebrag and Christmas spirit. Awards never change points. **Play Again** resets both points and recognitions in the same room.
 
@@ -65,10 +65,10 @@ For a review-writing follow-up, ask students to reuse a winning sentence structu
 
 ## Development
 
-- `christmas.js` stores newsletter lines and their discussion questions separated by a vertical bar. Each triple underscore marks one noun phrase. Its four equally sized tone groups use their own pool of card IDs.
+- `christmas.js` stores newsletter lines and their discussion questions separated by a vertical bar. Each row of answers contains three wordings in the order `idea|thing|doing`. Mark the gaps with `[idea]`, `[thing]` or `[doing]` to select the wording. Its four equally sized tone groups use their own pool of card IDs.
 - `cards.js` contains 10 individual prompts per theme and 50 writing patterns with a tailored example for each theme. The 170 discussion questions cover opening hooks, specific evidence, balanced criticism, comparisons and recommendations. In mixed games, the draw favours patterns absent from the last 24 turns and deals all sentences before repeating one.
-- Write one or two gaps using `[idea]` for a noun phrase or `[view]` for a description. In `addFrame`, `{a}` and `{b}` are details supplied by the topic. In `addPairs` each line is `idea|view`. Keep the two wordings distinct and under the 80-character limit. The idea is the stable identity used in a hand. Keep B2 entries first so that cumulative deck indices remain stable.
+- For Reviews, write one or two gaps using `[idea]` for a noun phrase or `[view]` for a description. In `addFrame`, `{a}` and `{b}` are details supplied by the topic. In `addPairs` each line is `idea|view`. Keep the two wordings distinct and under the 80-character limit. The idea is the stable identity used in a hand. Keep B2 entries first so that cumulative deck indices remain stable.
 - `app.js` handles gameplay and the interface. `rooms.js` selects the backend. The classroom server marks its pages with `data-classroom`, which takes priority over HTTPS. Local file and classroom modes work without the Firebase SDK.
 - The game uses its own `cah_review_` storage keys. Saved sessions, themes and sound settings stay on the device. A browser refresh can rejoin the room.
-- Run `npm test` or `node --test` on Node.js 24 for local checks. The multiplayer test starts a temporary classroom server and runs three clients with lightweight stand-ins for the DOM. Firebase tests use a simulated SDK. The tests do not contact the live database or measure visual layout.
+- Run `npm test` or `node --test` on Node.js 24 for local checks. The multiplayer test starts a temporary classroom server and runs three and four clients with lightweight stand-ins for the DOM. Firebase tests use a simulated SDK. The tests do not contact the live database or measure visual layout.
 - The compiled stylesheet is included. When adding utility classes, rebuild it with Tailwind CSS 3.4.17 using `tailwindcss --content ./index.html,./app.js,./effects.js --minify -o tailwind.css`.

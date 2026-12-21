@@ -24,7 +24,7 @@ function game(room = {}, name = 'Jo') {
         ({
             window, input: document.getElementById('customAnswer'), blackCardDecks, getAllBlackCards, gapCount, drawBlackCard,
             getWhitePoolForLevel, drawUniqueCardsFromRoom, WRITE_IN, whiteCards, reading, TONES, LEVEL_ORDER, achievements,
-            getEligibleCrowdVoters, finaliseTurnResultsInData, letterDecks, letterPool, toneFor, poolFor, awardsFor,
+            getEligibleCrowdVoters, finaliseTurnResultsInData, letterDecks, letterPool, letterWhites, toneFor, poolFor, awardsFor,
             swap(base) {
                 selectedBaseCard = base;
                 window.exchangeSelectedCard();
@@ -277,7 +277,7 @@ test('judge awards 5, majority awards 3, crowd ties award 1 each', () => {
         const room = lobby();
         room.players.Pat = { online: true };
         room.judge = 'Jo';
-        room.submissions = { Sam: { word: 'quietly devastating' }, Max: { word: 'wildly inventive' } };
+        room.submissions = { Sam: { word: 'quietly devastating' }, Max: { word: 'wildly inventive' }, Pat: {word: 'excellent'} };
         room.judgePick = 'Sam';
         room.crowdVotes = { Sam: 'Max', Max: 'Sam' };
         if (!tie) room.crowdVotes.Pat = 'Sam';
@@ -331,6 +331,8 @@ test('only the judge can recognise an entry, and the final crowd vote awards it 
     room.phase = 'judging';
     room.judge = 'Jo';
     room.submissions = { Sam: { word: 'first' }, Max: { word: 'second' } };
+    room.players.Pat = { online: true };
+    room.submissions.Pat = { word: 'third' };
     const host = game(room);
     const guest = game(room, 'Max');
     guest.window.judgePickWinner('Sam', 'wit');
@@ -342,14 +344,14 @@ test('only the judge can recognise an entry, and the final crowd vote awards it 
     await flush();
     assert.equal(room.phase, 'judging');
     assert.equal(room.players.Sam.awards, undefined);
-    room.crowdVotes = { Sam: 'Max' };
+    room.crowdVotes = { Sam: 'Max', Pat: 'Sam' };
     guest.window.castCrowdVote('Sam');
     await flush();
     host.finaliseTurnResultsInData(room);
     assert.equal(room.roundResult.judgeWinner.award, 'wit');
     assert.equal(room.players.Sam.awards.wit, 1);
-    assert.equal(room.players.Sam.score, 6);
-    assert.equal(room.players.Max.score, 1);
+    assert.equal(room.players.Sam.score, 8);
+    assert.equal(room.players.Max.score || 0, 0);
     room.players.Max.awards = { wit: 1 };
     const [award] = host.achievements(room.players);
     assert.deepEqual([...award.names], ['Sam', 'Max']);
@@ -400,7 +402,7 @@ test('large B2 and C1 classes keep balanced hands right up to the reserve', asyn
     }
 });
 
-test('Christmas has four sections and a separate balanced bank of printable noun phrases', () => {
+test('Christmas has four sections and a separate balanced bank of three-form answers', () => {
     const api = game();
     const cards = Object.values(api.letterDecks).flatMap(d => d.cards);
     assert.equal(Object.keys(api.letterDecks).length, 4);
@@ -421,8 +423,14 @@ test('Christmas has four sections and a separate balanced bank of printable noun
             assert.equal(api.gapCount(card), card.slots.length);
             assert.doesNotMatch(card.text.replaceAll('_____', 'detail'), /[|_{}\[\]]|  /);
             card.slots.forEach((slot, i) => {
-                assert.equal(slot, 'idea');
-                for (const key of api.letterPool) assert.equal(api.reading(key, card, i), key);
+                assert.ok(['idea', 'doing', 'thing'].includes(slot));
+                for (const key of api.letterPool) {
+                    const value = api.reading(key, card, i);
+                    assert.equal(value, api.letterWhites.get(key)[slot]);
+                    assert.ok(value.trim() === value && value.length <= 80 && value.length > 3, value);
+                    assert.doesNotMatch(value, /[|_]|  /);
+                    if (slot === 'doing') assert.match(value, /^[a-z-]+ing /);
+                }
             });
         }
     }
@@ -452,4 +460,72 @@ test('Christmas keeps all 160 cards balanced through repeated plays and draws 80
             await flush();
         }
     }
+});
+
+test('two writers never have to trade compulsory votes, and a late observer has a real vote', async () => {
+    for (const extra of [false,true]) {
+        const room = lobby();
+        room.phase = 'judging';
+        room.judge = 'Jo';
+        room.submissions = { Sam: {word:'one'}, Max:{word:'two'} };
+        if (extra) room.players.Pat = {online:true};
+        const host = game(room);
+        const sam = game(room, 'Sam');
+        assert.deepEqual([...host.getEligibleCrowdVoters(room)], extra ? ['Pat'] : []);
+        sam.window.castCrowdVote('Max');
+        await flush();
+        assert.equal(room.crowdVotes, undefined);
+        host.window.judgePickWinner('Sam', 'wit');
+        await flush();
+        if (extra) {
+            assert.equal(room.phase, 'judging');
+            game(room, 'Pat').window.castCrowdVote('Max');
+            await flush();
+        }
+        assert.equal(room.phase, 'round_end');
+        assert.equal(room.roundResult.shared, !extra);
+        assert.equal(room.players.Sam.score, extra ? 5 : 6);
+        assert.equal(room.players.Max.score, extra ? 3 : 1);
+    }
+});
+
+test('each newsletter section cycles without immediate repeats, even with a short deck', () => {
+    const api = game();
+    for (const selectedCategory of Object.keys(api.letterDecks)) {
+        const room = {settings:{mode:'christmas'}, selectedCategory};
+        for (let cycle=0; cycle<10; cycle++) {
+            const seen = new Set();
+            for (let n=0; n<20; n++) {
+                const previous = room.blackCard;
+                api.drawBlackCard(room);
+                assert.notEqual(room.blackCard, previous);
+                assert.equal(room.blackCard.topic, selectedCategory);
+                seen.add(room.blackCard.text);
+            }
+            assert.equal(seen.size, 20);
+        }
+    }
+});
+
+test('host settings respect limits and guests cannot change them during the lobby or game', async () => {
+    const r = lobby();
+    const host = game(r).window;
+    const visitor = game(r,'Sam').window;
+    for (const [key, min, max] of [['handSize',5,7],['rounds',1,10],['timerSeconds',30,120]]) {
+        r.settings[key] = min;
+        await visitor.adjustSetting(key, 1);
+        assert.equal(r.settings[key], min);
+        await host.adjustSetting(key, 200);
+        assert.equal(r.settings[key], max);
+        await host.adjustSetting(key, -200);
+        assert.equal(r.settings[key], min);
+    }
+    await host.toggleTimerSetting();
+    await host.changeGameMode('christmas');
+    host.startGame();
+    assert.ok(r.turnDeadline > Date.now());
+    await host.changeGameMode('reviews');
+    await host.toggleTimerSetting();
+    assert.equal(r.settings.mode, 'christmas');
+    assert.equal(r.settings.timerEnabled, true);
 });

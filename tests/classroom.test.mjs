@@ -29,7 +29,7 @@ async function until(condition, message) {
     assert.fail(message);
 }
 
-for (const mode of ['reviews', 'christmas']) test(mode + ' – three clients join, vote, edit, judge, rotate, share results and replay', async t => {
+for (const mode of ['reviews', 'christmas']) for (const size of [3,4]) test(mode + ' – ' + size + ' clients join, vote, edit, judge, rotate, share results and replay', async t => {
     const server = spawn(process.execPath, ['server.mjs'], {
         cwd: new URL('../', import.meta.url),
         env: { ...process.env, CAH_PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit']
@@ -53,7 +53,7 @@ for (const mode of ['reviews', 'christmas']) test(mode + ' – three clients joi
         ({ state: () => latestRoomData, code: () => roomCode, busy: () => isActionBusy,
            stop: () => unsubscribeRoom?.() })`;
     const noop = () => {};
-    for (const name of ['Jo', 'Sam', 'Pat']) {
+    for (const name of ['Jo', 'Sam', 'Pat','Ali'].slice(0, size)) {
         const elements = new Map([...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => [id, element()]));
         const el = id => { assert.ok(elements.has(id), id); return elements.get(id); };
         const document = {
@@ -84,8 +84,8 @@ for (const mode of ['reviews', 'christmas']) test(mode + ' – three clients joi
         c.ui.joinRoom();
         await until(() => c.state(), 'guest joined');
     }
-    await until(() => clients.every(c => Object.keys(c.state().players).length === 3), 'all joined');
-    host.ui.adjustSetting('rounds', -2);
+    await until(() => clients.every(c => Object.keys(c.state().players).length === size), 'all joined');
+    await Promise.all([host.ui.adjustSetting('rounds', -1),host.ui.adjustSetting('rounds', -1)]);
     await until(() => host.state().settings.rounds === 1, 'short game');
     const christmas = mode === 'christmas';
     assert.ok(clients.every(c => c.state().settings.mode === mode));
@@ -100,13 +100,15 @@ for (const mode of ['reviews', 'christmas']) test(mode + ' – three clients joi
     } else await until(() => host.state().settings.levelLimit === 'B2', 'B2');
     host.ui.startGame();
     await allAt('category_vote');
-    clients.forEach((c, i) => c.el('catVoteList').children[i].onclick());
-    await until(() => host.state().categoryTieCandidates?.length === 3 && !host.busy(), 'tie');
-    host.el('catVoteList').children[0].onclick();
+    clients.forEach((c, i) => c.el('catVoteList').children[size === 3 ? i : 1].onclick());
+    if (size === 3) {
+        await until(() => host.state().categoryTieCandidates?.length === 3 && !host.busy(), 'tie');
+        host.el('catVoteList').children[0].onclick();
+    }
     const judges = new Set();
     const award = christmas ? 'understatement' : 'wit';
     const awardIndex = christmas ? 3 : 0;
-    for (let turn = 0; turn < 3; turn++) {
+    for (let turn = 0; turn < size; turn++) {
         await allAt('playing');
         assert.equal(host.state().settings.mode, mode);
         assert.equal(['family','travels','festivities','achievements'].includes(host.state().blackCard.topic), christmas);
@@ -132,31 +134,53 @@ for (const mode of ['reviews', 'christmas']) test(mode + ' – three clients joi
                 assert.equal(editor(c).value, typed);
                 c.ui.playSelectedCard();
                 hand(c)[1].onclick();
+                const [a,b] = c.state().blackCard.slots;
+                assert.equal(c.el('reversePair').hidden, a !== b);
+                const second = editor(c).value;
+                c.ui.reversePair();
+                assert.equal(editor(c).value, a === b ? typed : second);
+                c.ui.reversePair();
+                assert.equal(editor(c).value, second);
             }
             c.ui.playSelectedCard();
         }
         await allAt('judging');
-        assert.equal(Object.keys(judge.state().submissions).length, 2);
+        assert.equal(Object.keys(judge.state().submissions).length, size - 1);
         judge.el('submissionsContainer').children[0].children.at(-1).onclick();
         if (turn !== 1) judge.el('awardChoices').children[awardIndex].onclick();
         assert.equal(judge.state().judgePick, null);
-        writers.forEach(c => c.ui.castCrowdVote(writers.find(w => w !== c).name));
-        await until(() => Object.keys(judge.state().crowdVotes || {}).length === 2, 'votes');
+        for (const c of writers) {
+            const buttons = c.el('crowdVoteList').children.filter(row => row.children.length === 2);
+            assert.equal(buttons.length, size === 4 ? 2 : 0);
+        }
+        if (size === 4) {
+            // Alternate between a clear majority and a three-way tie.
+            writers.forEach((c,i) => c.ui.castCrowdVote(writers[turn % 2 ? (i + 1) % 3 : (i ? 0 : 1)].name));
+            await until(() => Object.keys(judge.state().crowdVotes || {}).length === 3, 'votes');
+        }
         assert.equal(judge.el('awardChoices').children[awardIndex].attrs['aria-pressed'], String(turn !== 1));
         judge.el('confirmWin').onclick();
         await allAt('round_end');
         for (const c of clients) {
             assert.equal(c.state().roundResult.judgeWinner.award, turn === 1 ? undefined : award);
-            assert.equal(c.state().roundResult.crowdPoints, 1);
+            assert.equal(c.state().roundResult.crowdPoints, size === 4 && turn % 2 === 0 ? 3 : 1);
+            assert.equal(c.state().roundResult.shared, size === 3);
+            assert.equal(c.state().roundResult.crowdWinners.length, size === 3 ? 2 : turn % 2 ? 3 : 1);
         }
         judge.ui.nextTurn();
     }
     await allAt('game_over');
-    assert.equal(judges.size, 3);
+    assert.equal(judges.size, size);
     const players = Object.values(host.state().players);
-    assert.equal(players.reduce((n, p) => n + p.score, 0), 21);
-    assert.equal(players.reduce((n, p) => n + (p.awards[award] || 0), 0), 2);
+    assert.equal(players.reduce((n, p) => n + p.score, 0), size === 3 ? 21 : 32);
+    assert.equal(players.reduce((n, p) => n + (p.awards[award] || 0), 0), size - 1);
     clients.forEach(c => assert.match(c.el('honours').html, christmas ? /Master of understatement/ : /Sharp mind/));
+    for (const c of clients) {
+        assert.equal(c.el('finalLeaderboard').html, host.el('finalLeaderboard').html);
+        assert.equal(c.el('honours').html, host.el('honours').html);
+        const scores = [...c.el('finalLeaderboard').html.matchAll(/<strong>([0-9]+) pts/g)].map(m=>Number(m[1]));
+        assert.deepEqual(scores, players.map(p=>p.score).sort((a,b)=>b-a));
+    }
     host.ui.playAgain();
     await allAt('lobby');
     await host.ui.changeGameMode(christmas ? 'reviews' : 'christmas');

@@ -18,7 +18,7 @@ let firstCard = null;
 let pendingWinner = null;
 let pendingAward = '';
 const SWAPS = 2;
-const EDITION = 4;
+const EDITION = 5;
 const drafts = new Map();
 
 function serverNow() { return Rooms.now(); }
@@ -43,9 +43,11 @@ function changeRoom(change) {
 }
 
 function updateSettings(patch) {
+    if (!isHost || latestRoomData?.phase !== 'lobby') return;
     return changeRoom(data => {
         if (data.host !== myName || data.phase !== 'lobby') return;
-        Object.assign(data.settings, patch);
+        // A second tap can arrive before Firebase has echoed the first one.
+        Object.assign(data.settings, patch(data.settings));
         return data;
     });
 }
@@ -181,8 +183,15 @@ function getEligibleCrowdVoters(roomData) {
     return Object.keys(roomData.players || {}).filter(p => {
         if (p === roomData.judge) return false;
         if (roomData.players[p]?.online === false) return false;
-        return validSubmitters.some(s => s !== p);
+        return validSubmitters.filter(s => s !== p).length >= 2;
     });
+}
+
+// With two entries and no independent voters, the old compulsory
+// reciprocal votes always tied. Preserve the points without the taps.
+function sharedCrowdPoint(room) {
+    return Object.keys(room.submissions || {}).length === 2 &&
+        !Object.keys(room.crowdVotes || {}).length && !getEligibleCrowdVoters(room).length;
 }
 
 function finaliseTurnResultsInData(roomData) {
@@ -204,9 +213,10 @@ function finaliseTurnResultsInData(roomData) {
     }
 
     const votes = roomData.crowdVotes || {};
-    const tally = {};
+    const shared = sharedCrowdPoint(roomData);
+    const tally = Object.create(null);
     Object.entries(votes).forEach(([voter, target]) => {
-        if (voter !== target && validSubmitters.includes(target)) {
+        if (Object.hasOwn(roomData.players, voter) && voter !== roomData.judge && voter !== target && validSubmitters.includes(target) && validSubmitters.filter(p => p !== voter).length >= 2) {
             tally[target] = (tally[target] || 0) + 1;
         }
     });
@@ -218,7 +228,14 @@ function finaliseTurnResultsInData(roomData) {
     let crowdPoints = 0;
     let crowdIsTie = false;
 
-    if (maxVotes > 0) {
+    if (shared) {
+        crowdPoints = 1;
+        crowdIsTie = true;
+        for (const name of validSubmitters) {
+            roomData.players[name].score = (roomData.players[name].score || 0) + 1;
+            crowdWinners.push({ name, word: submissions[name].word, votes: 0 });
+        }
+    } else if (maxVotes > 0) {
         const topPlayers = Object.keys(tally).filter(p => tally[p] === maxVotes);
         crowdIsTie = topPlayers.length > 1;
         crowdPoints = crowdIsTie ? 1 : 3;
@@ -230,14 +247,14 @@ function finaliseTurnResultsInData(roomData) {
         });
     }
 
-    roomData.roundResult = { judgeWinner, crowdWinners, crowdPoints, crowdIsTie, skipped: !judgeWinner };
+    roomData.roundResult = { judgeWinner, crowdWinners, crowdPoints, crowdIsTie, shared, skipped: !judgeWinner };
     roomData.phase = 'round_end';
 }
 
 // ==========================================
 // SESSION, PRESENCE, THEME & SOUND
 // ==========================================
-const SESSION_KEY = 'cah_review_v4_session';
+const SESSION_KEY = 'cah_review_v5_session';
 
 function saveSession(name, code) {
     const saved = JSON.stringify({ name, code });
@@ -348,7 +365,7 @@ window.previewMode = function(mode) {
 
 window.changeGameMode = function(mode) {
     if (!isHost || latestRoomData?.phase !== 'lobby') return;
-    return updateSettings(modeSettings(mode, latestRoomData.settings));
+    return updateSettings(settings => modeSettings(mode, settings));
 };
 
 window.createRoom = async function() {
@@ -452,31 +469,24 @@ window.kickLobbyPlayer = function(targetPlayer) {
 
 window.adjustSetting = function(key, delta) {
     if(!isHost || !latestRoomData || latestRoomData.phase !== 'lobby') return;
-    const s = { ...(latestRoomData.settings || {}) };
-    if (key === 'rounds') s.rounds = Math.min(10, Math.max(1, (s.rounds || 3) + delta));
-    else if (key === 'handSize') s.handSize = Math.min(7, Math.max(5, (s.handSize || 7) + delta));
-    else if (key === 'timerSeconds') s.timerSeconds = Math.min(120, Math.max(30, (s.timerSeconds || 60) + delta));
-    updateSettings({ [key]: s[key] });
+    const limits = { rounds: [1, 10], handSize: [5, 7], timerSeconds: [30, 120] };
+    if (!Object.hasOwn(limits, key)) return;
+    const [min, max] = limits[key];
+    return updateSettings(s => ({ [key]: Math.min(max, Math.max(min, s[key] + delta)) }));
 };
 
 window.toggleTimerSetting = function() {
-    if(!isHost || !latestRoomData || latestRoomData.phase !== 'lobby') return;
-    const cur = latestRoomData.settings?.timerEnabled || false;
-    updateSettings({ timerEnabled: !cur });
+    return updateSettings(s => ({ timerEnabled: !s.timerEnabled }));
 };
 
 window.toggleLevelLimit = function() {
-    if(!isHost || !latestRoomData || latestRoomData.phase !== 'lobby') return;
-    if (isLetter(latestRoomData.settings)) return;
-    const cur = latestRoomData.settings?.levelLimit || 'C1';
-    const nextIdx = (LEVEL_ORDER.indexOf(cur) + 1) % LEVEL_ORDER.length;
-    updateSettings({ levelLimit: LEVEL_ORDER[nextIdx] });
+    return updateSettings(s => isLetter(s) ? {} : {
+        levelLimit: LEVEL_ORDER[(LEVEL_ORDER.indexOf(s.levelLimit) + 1) % LEVEL_ORDER.length]
+    });
 };
 
 window.toggleDeckMode = function() {
-    if(!isHost || !latestRoomData || latestRoomData.phase !== 'lobby') return;
-    const cur = latestRoomData.settings?.useAllBlackCards || false;
-    updateSettings({ useAllBlackCards: !cur });
+    return updateSettings(s => ({ useAllBlackCards: !s.useAllBlackCards }));
 };
 
 function formatSeconds(sec) {
@@ -565,6 +575,7 @@ function listenToRoom() {
 
         const allCardsMode = settings.useAllBlackCards || false;
         const dBtn = document.getElementById('deckModeToggleBtn');
+        dBtn.disabled = !isHost;
         dBtn.innerText = allCardsMode ? 'All Cards' : 'Vote Theme';
         dBtn.className = allCardsMode
             ? "px-2.5 py-1.5 rounded-lg font-black text-[11px] uppercase tracking-wide border transition bg-emerald-600 border-emerald-500 text-white"
@@ -574,6 +585,7 @@ function listenToRoom() {
         dBtn.classList.toggle('pointer-events-none', !isHost);
 
         const tBtn = document.getElementById('timerToggleBtn');
+        tBtn.disabled = !isHost;
         tBtn.innerText = settings.timerEnabled ? 'ON' : 'OFF';
         tBtn.className = settings.timerEnabled
             ? "px-3 py-1 rounded-lg font-black text-xs uppercase tracking-wider border transition bg-amber-500 border-amber-400 text-slate-950"
@@ -766,8 +778,8 @@ function listenToRoom() {
                     const cTitle = document.getElementById('crowdResultTitle');
                     const cSum = document.getElementById('crowdResultSummary');
                     if (rr.crowdIsTie) {
-                        cTitle.innerText = `🤝 Crowd Vote Tie (+1 pt each)`;
-                        cSum.innerText = cWins.map(c => `${c.name} ("${c.word}")`).join(' & ');
+                        cTitle.innerText = rr.shared ? 'Two writers · 1 point each' : 'Crowd vote tie (+1 pt each)';
+                        cSum.innerText = rr.shared ? cWins.map(c => c.name).join(' & ') : cWins.map(c => `${c.name} ("${c.word}")`).join(' & ');
                     } else {
                         cTitle.innerText = `⭐ Crowd Vote Winner (+3 pts)`;
                         cSum.innerText = `${cWins[0].name} with "${cWins[0].word}" (${cWins[0].votes} vote${cWins[0].votes > 1 ? 's' : ''})`;
@@ -1154,6 +1166,8 @@ function showActiveHandUI() {
     const swaps = SWAPS - (Number(latestRoomData.exchanged?.[myName]) || 0);
     document.getElementById('undoCardBtn').classList.toggle('hidden', !firstCard);
     const changesForm = pair && latestRoomData.blackCard.slots[0] !== latestRoomData.blackCard.slots[1];
+    const canReverse = firstCard && selectedBaseCard && input.value.trim() && !changesForm;
+    document.getElementById('reversePair').hidden = !canReverse;
     const second = changesForm ? 'Same cards, new wording. Choose another for gap two.' : 'Choose another card for gap two';
     document.getElementById('handPrompt').textContent = pair
         ? (firstCard ? second : 'Pick a card for the first gap')
@@ -1166,7 +1180,10 @@ function showActiveHandUI() {
     document.getElementById('noCardSelectedPrompt').classList.toggle('hidden', !!selectedBaseCard);
     document.getElementById('cardSelectedControls').classList.toggle('hidden', !selectedBaseCard);
     if (!selectedBaseCard) return;
-    document.getElementById('selectedWordLabel').textContent = blank ? 'Write your own' : 'Use as dealt or edit';
+    const slot = latestRoomData.blackCard.slots[firstCard ? 1 : 0];
+    document.getElementById('selectedWordLabel').textContent = blank
+        ? (slot === 'doing' ? 'Write an action starting with an -ing verb' : slot === 'thing' ? 'Name a person or thing' : 'Write your own')
+        : 'Use as dealt or edit';
     const swap = document.getElementById('swapBtn');
     swap.hidden = blank;
     swap.disabled = swaps <= 0;
@@ -1281,6 +1298,22 @@ window.exchangeSelectedCard = function() {
       .finally(() => { isActionBusy = false; });
 };
 
+window.reversePair = function() {
+    if (isActionBusy || !firstCard || !selectedBaseCard || latestRoomData.phase !== 'playing') return;
+    const [a, b] = latestRoomData.blackCard.slots;
+    const input = document.getElementById('customAnswer');
+    if (a !== b || !input.value.trim()) return;
+    const prior = firstCard;
+    firstCard = { base: selectedBaseCard, word: input.value.trim() };
+    selectedBaseCard = prior.base;
+    input.value = prior.word;
+    drafts.set('1:' + firstCard.base, firstCard.word);
+    drafts.set('2:' + prior.base, prior.word);
+    renderPrompt(latestRoomData);
+    showActiveHandUI();
+    renderHand();
+};
+
 window.undoFirstCard = function() {
     if (isActionBusy || !firstCard) return;
     selectedBaseCard = firstCard.base;
@@ -1350,6 +1383,7 @@ function renderCrowdVoteView(data, judgeOffline) {
     const listEl = document.getElementById('crowdVoteList');
     const rescueBtn = document.getElementById('rescueAbsentJudgeVoteBtn');
     listEl.innerHTML = '';
+    document.getElementById('voteHeading').innerText = canIVote ? 'Crowd vote (+3 pts / +1 tie)' : 'Entries';
 
     rescueBtn.classList.toggle('hidden', !(judgeOffline || isHost));
     rescueBtn.innerText = data.judgePick ? 'Close voting and reveal results' :
@@ -1360,10 +1394,12 @@ function renderCrowdVoteView(data, judgeOffline) {
         return;
     }
 
-    promptEl.innerText = myVote
+    promptEl.innerText = sharedCrowdPoint(data) && !judgeOffline
+        ? 'Both writers get 1 point. The judge picks the winner for 5 more.'
+        : myVote
         ? (judgeOffline ? "Vote cast! Judge disconnected — anyone can continue below." : "Vote locked in! Waiting for Judge & remaining voters...")
         : !canIVote
-            ? (judgeOffline ? "Judge disconnected — anyone can finalise below." : "No other answers to vote for. Waiting for Judge...")
+            ? (judgeOffline ? "Judge disconnected — anyone can finalise below." : "Waiting for the judge and any remaining voters…")
             : "Vote for your favourite answer from someone else:";
 
     const sortedSubKeys = [...subKeys].sort((a, b) => submissions[a].word.localeCompare(submissions[b].word));
@@ -1422,10 +1458,10 @@ window.castCrowdVote = function(targetPlayer) {
 
     changeRoom((roomData) => {
         if (!roomData || roomData.phase !== 'judging') return;
-        if (myName === roomData.judge || targetPlayer === myName) return;
+        if (!getEligibleCrowdVoters(roomData).includes(myName) || targetPlayer === myName) return;
         if (roomData.crowdVotes?.[myName]) return;
 
-        if (!roomData.submissions?.[targetPlayer]) return;
+        if (!Object.hasOwn(roomData.submissions || {}, targetPlayer)) return;
 
         if (!roomData.crowdVotes) roomData.crowdVotes = {};
         roomData.crowdVotes[myName] = targetPlayer;
@@ -1558,7 +1594,10 @@ function renderJudgeView(data) {
         finishVotesBtn.classList.remove('hidden');
         skipBtn.classList.add('hidden');
     } else {
-        promptEl.innerText = `Pick your winner (+5 pts). Crowd votes: ${votesCount}/${eligibleVoters.length}`;
+        promptEl.innerText = sharedCrowdPoint(data)
+            ? 'Both writers get 1 point. Pick your winner for 5 more.'
+            : eligibleVoters.length ? `Pick your winner (+5 pts). Crowd votes: ${votesCount}/${eligibleVoters.length}`
+                : 'One entry this turn. Pick it to award 5 points.';
         finishVotesBtn.classList.add('hidden');
         skipBtn.classList.add('hidden');
     }

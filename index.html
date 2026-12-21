@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Cards Allow Hilarity</title>
     <link rel="stylesheet" href="tailwind.css">
-    <link rel="stylesheet" href="styles.css?v=4">
+    <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body id="bodyRoot" data-theme="slate" class="font-sans flex flex-col justify-between overflow-x-hidden">
 
@@ -84,8 +84,8 @@
                     <summary>How to play</summary>
                     <p>In Christmas round robin, you’re writing the family’s annual letter to friends and relatives. Slip an unlikely detail into an otherwise perfectly respectable update.</p>
                     <p>Two can play. With three or more, the judge gets a choice. Everyone joins with a different name.</p>
-                    <p>Pick one card per gap. Tap to preview, edit if you like, or swap up to twice per turn. Unused cards stay with you. In Reviews, the wording adapts to the gap.</p>
-                    <p>The judge picks a winner for 5 points and can give one optional award. Vote for someone else’s entry for the crowd prize of 3 points, or 1 each in a tie.</p>
+                    <p>Pick one card per gap. Tap to preview, edit if you like, or swap up to twice per turn. Unused cards stay with you. The wording adapts to the gap. When both gaps take the same form, try reversing the order.</p>
+                    <p>The judge picks a winner for 5 points and can give one optional award. When you have at least two other entries to choose from, vote for the crowd prize of 3 points, or 1 each in a tie. With just two writers and no other voters, both automatically get 1 point.</p>
                     <p>Everyone judges once per round. Most points wins. Award leaders can share a title.</p>
                 </details>
             </div>
@@ -265,6 +265,7 @@
                             <button id="resetWord" onclick="restorePrinted()" hidden>Restore</button>
                         </div>
                         <textarea id="customAnswer" rows="2" maxlength="80" autocomplete="off" placeholder="Write your own phrase" class="w-full theme-inset border theme-text rounded-xl text-base"></textarea>
+                        <button id="reversePair" hidden onclick="reversePair()" class="w-full theme-accent-text text-sm font-bold">⇄ Reverse order</button>
                         <div class="editor-actions">
                             <button id="swapBtn" onclick="exchangeSelectedCard()" class="theme-inset border rounded-xl"></button>
                             <button id="submitCardBtn" onclick="playSelectedCard()" class="theme-btn-primary rounded-xl">Submit</button>
@@ -286,7 +287,7 @@
             <!-- CROWD VOTING VIEW -->
             <div id="crowdVoteView" class="hidden my-auto py-2 space-y-2.5">
                 <div class="theme-panel border p-3 rounded-xl text-center space-y-0.5 shadow-sm">
-                    <p class="text-xs font-extrabold theme-accent-text uppercase tracking-wider">Crowd Vote (+3 pts / +1 tie)</p>
+                    <p class="text-xs font-extrabold theme-accent-text uppercase tracking-wider" id="voteHeading">Crowd Vote (+3 pts / +1 tie)</p>
                     <p id="crowdVotePrompt" class="text-[11px] theme-muted">Vote for your favourite answer!</p>
                 </div>
                 <div id="crowdVoteList" class="space-y-2"></div>
@@ -376,11 +377,11 @@
         Reviews · B2 / C1 &nbsp; · &nbsp; Christmas round robin · C1+
     </footer>
 
-    <script src="cards.js?v=4"></script>
-    <script src="christmas.js?v=4"></script>
+    <script src="cards.js?v=5"></script>
+    <script src="christmas.js?v=5"></script>
     <script src="effects.js"></script>
     <script src="room-store.js"></script>
     <script src="rooms.js"></script>
-    <script src="app.js?v=4"></script>
+    <script src="app.js?v=5"></script>
 </body>
 </html>

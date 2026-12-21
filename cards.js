@@ -2,7 +2,7 @@
 // a player's wording as a template. It can contain punctuation or underscores.
 function promptCard(line, tip, topic) {
     const slots = [];
-    const text = line.replace(/\[(idea|view)\]/g, (_, form) => {
+    const text = line.replace(/\[(idea|view|thing|doing)\]/g, (_, form) => {
         slots.push(form);
         return '_____';
     });
@@ -85,7 +85,7 @@ const blackCardDecks = {
     music: { title: '🎧 Music', desc: 'Albums, singles and unlikely duets', cards: [
         promptCard('Only this band could turn [idea] into a love song.', 'Does “only” express admiration or disbelief?', 'music'),
         promptCard('The album opens with [idea] and closes with what sounds suspiciously like [idea].', 'How does “suspiciously” affect your reading?', 'music'),
-        promptCard('The sound I keep coming back for is [idea].', 'How could you describe that sound to someone who hasn’t heard it?', 'music'),
+        promptCard('I keep coming back to this record. Where else would you find a song about [idea]?', 'Which instrument would suit the subject of the song?', 'music'),
         promptCard('The original sounds [view]. Stripped back to a single voice, the same song sounds [view].', 'What changed between the two recordings?', 'music'),
         promptCard('If there’s one thing this album could do with more of, it’s [idea].', 'How would you make this criticism more direct?', 'music'),
         promptCard('The lyrics promise [idea], while the music suggests [idea].', 'Does this tension make the song more interesting?', 'music'),
@@ -318,7 +318,7 @@ addFrame(
 );
 
 addFrame(
-    'Look closely at {a}. For me, {b} brings to mind [idea].',
+    'Take {a}, for instance. For me, {b} brings to mind [idea].',
     'Which detail would you ask readers to look for?',
     {
         film: ['the final shot', 'the empty chair in the foreground'],
@@ -1481,7 +1481,8 @@ function getWhitePoolForLevel(level = 'C1') {
 }
 const whiteCardIds = new Map(getWhitePoolForLevel().map((word, id) => [word, id]));
 function reading(base, prompt, gap = 0) {
-    return whiteCards.get(base)?.[prompt?.slots?.[gap] || 'view'] ?? base;
+    const card = whiteCards.get(base) || letterWhites.get(base);
+    return card?.[prompt?.slots?.[gap] || 'view'] ?? base;
 }
 
 function getAllBlackCards() {
@@ -1537,7 +1538,8 @@ function drawBlackCard(room) {
         remaining.push(index);
         if (!recentTips.has(card.tip)) fresh.push(index);
     });
-    const choices = fresh.length ? fresh : remaining;
+    // A short section can fit entirely inside the recent-tip window.
+    const choices = fresh.length ? fresh : remaining.filter(i => pool.length === 1 || pool[i].text !== room.blackCard?.text);
     const index = choices[Math.floor(Math.random() * choices.length)];
     history.push(index);
     room.usedBlackCards = history;
