@@ -126,7 +126,7 @@ const blackCardDecks = {
         promptCard('The owners have a remarkable talent for turning a minor inconvenience into [idea].', 'Is the problem solved or made worse?', 'stays'),
         promptCard('I’d trade [idea] for [idea] any day, especially before breakfast.', 'What matters most to this guest?', 'stays'),
         promptCard('My idea of a romantic weekend had never included [idea].', 'What does “had never” imply about the stay?', 'stays'),
-        promptCard('The website described the room as [view]. In the visitors’ book, someone had written “a fine example of [idea]”.', 'Which source would you trust?', 'stays'),
+        promptCard('The website described the room as [view]. The last guest left a warning about [idea] in the visitors’ book.', 'Which source would you trust?', 'stays'),
         promptCard('I’d book another night just for [idea].', 'What does “just” add to this verdict?', 'stays'),
         promptCard('If you can sleep through [idea], you’ll find this place [view].', 'Who might be better off elsewhere?', 'stays'),
     ] },
@@ -375,8 +375,8 @@ addFrame(
 );
 
 addFrame(
-    'I’d describe {a} as [view]. My friend’s exact words were “a fine example of [idea]”.',
-    'Whose judgement sounds more enthusiastic?',
+    'I’d describe {a} as [view]. My friend said it reminded her of [idea].',
+    'Do the two reviewers agree? What gives it away?',
     {
         film: 'the unlikely friendship at the heart of the film',
         books: 'the narrator’s account of the storm',
@@ -1040,8 +1040,8 @@ addFrame(
 );
 
 addFrame(
-    '{a} aims to {b}. Whether you see that as [idea] or [idea] is up to you.',
-    'How might you make this verdict more decisive?',
+    '{a} is supposed to {b}. In our case it led to [idea] and, indirectly, [idea].',
+    'What might have happened between the two events?',
     {
         film: ['The subplot', 'carry a film of its own'],
         books: ['The running joke', 'survive several retellings'],
@@ -1078,8 +1078,8 @@ addFrame(
 );
 
 addFrame(
-    'I’d stop short of calling {a} [view], but {b} is a masterclass in [idea].',
-    'What effect does the cautious opening have on the final claim?',
+    'I’d stop short of calling {a} [view]. As for {b}, picture [idea] and you’re halfway there.',
+    'What does the comparison suggest that the reviewer won’t say directly?',
     {
         film: ['the film as a whole', 'the final sequence'],
         books: ['the novel', 'the portrait of the two sisters'],
